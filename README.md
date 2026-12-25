@@ -1,0 +1,11 @@
+# Dal Colorato, Scala 40
+
+Scala 40 da giocare insieme dal telefono: contro il computer oppure a distanza con un link d'invito, senza account.
+
+- `motore.js`: regole, punteggi e avversari guidati dal computer.
+- `carte.js`: disegni originali delle carte.
+- `gioco.js`: pagina di gioco.
+- `rete.js`: partita a distanza. Lo stato viaggia cifrato con il codice della partita su server MQTT pubblici. Non c'è un arbitro centrale: un esperto potrebbe leggere le carte degli altri dal proprio telefono.
+- `test/`: `node test/motore.cjs` per le regole, `node test/partita.cjs` per partite intere nel browser.
+
+Caratteri: Josefin Slab e Figtree (SIL Open Font License). Libreria: MQTT.js (licenza in `mqtt.LICENSE.md`).

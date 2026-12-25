@@ -1,0 +1,63 @@
+// Partite vere toccando lo schermo. BASE = indirizzo, BROKER = server locale (vuoto: quelli veri), FOTO = cartella per le schermate
+const { chromium } = require('playwright'), assert = require('assert');
+const BASE = process.env.BASE || 'http://localhost:8123/', BROKER = process.env.BROKER, FOTO = process.env.FOTO, N = +process.env.GIOCATORI || 3;
+(async () => {
+  const b = await chromium.launch(), errs = [];
+  const phone = async (hash = '', vp = { width: 390, height: 780 }) => {
+    const c = await b.newContext({ viewport: vp, deviceScaleFactor: 2, hasTouch: true, reducedMotion: 'reduce' }), p = await c.newPage();
+    p.on('pageerror', e => errs.push(e.stack)); p.on('console', m => m.type() === 'error' && !/WebSocket|404/.test(m.text()) && errs.push(m.text()));
+    await p.addInitScript(x => { window.SCALA_PASSO = 5; if (x) window.SCALA_BROKERS = [x]; }, BROKER); await p.goto(BASE + hash); return p;
+  };
+  const state = p => p.evaluate(() => { dispatchEvent(new Event('scala-stato')); return window.SCALA; });
+  const foto = (p, n) => FOTO && p.screenshot({ path: `${FOTO}/${n}.png` });
+  const shot = new Set(), once = async (p, n) => { if (!shot.has(n)) { shot.add(n); await foto(p, n); } };
+  const tap = (p, s) => p.locator(s).first().click({ timeout: 5000 });
+  const tapCard = (p, c) => p.locator(`.hc[data-c="${c}"]`).click({ position: { x: 9, y: 12 }, timeout: 5000 });
+  async function turn(p) { // una mossa, scelta dal motore ma eseguita con i tocchi
+    const a = await p.evaluate(() => { dispatchEvent(new Event('scala-stato')); const { G, me } = SCALA; return Motore.bot(G, me.id); }), before = (await state(p)).G.rev;
+    if (a.k === 'draw') { await once(p, 'pesca'); await tap(p, '.stock'); } else if (a.k === 'take') await tap(p, '.disc');
+    else if (a.k === 'undo') await tap(p, '[data-a=undo]');
+    else if (a.k === 'discard') { await tapCard(p, a.c); await tap(p, '[data-a=discard]'); }
+    else if (a.k === 'attach') { await tapCard(p, a.c); await once(p, 'attacca'); await tap(p, `.table [data-m="${a.m}"]`); if (await p.locator('[data-pick]').count()) { await once(p, 'scelta'); await tap(p, `[data-pick="${a.i}"]`); } }
+    else { for (const g of a.groups) { for (const c of g.cards) await tapCard(p, c); await tap(p, '[data-a=meld]'); if (await p.locator('[data-pick]').count()) await tap(p, '[data-pick="0"]'); } if (await p.locator('[data-a=open]').count()) { await once(p, 'apertura'); await tap(p, '[data-a=open]'); } }
+    const after = (await state(p)).G.rev; assert(after > before, 'mossa non riuscita ' + JSON.stringify(a) + ' ' + await p.locator('#toast').textContent());
+  }
+  async function playAll(ps, hands) {
+    let done = 0; const t0 = Date.now();
+    for (;;) {
+      if (Date.now() - t0 > 400000) throw Error('troppo tempo');
+      let moved = false;
+      for (const p of ps) {
+        const { G, me } = await state(p);
+        if (G.phase !== 'play') continue;
+        if (G.players[G.turn].id === me.id) { if (G.table.length > 6) await once(p, 'tavolo-pieno'); await turn(p); moved = true; }
+      }
+      const s = await Promise.all(ps.map(state));
+      if (s.every(x => x.G.phase !== 'play')) {
+        await ps[0].waitForSelector('.score'); await once(ps[0], 'punteggi'); done++;
+        assert(new Set(s.map(x => JSON.stringify(x.G.players))).size === 1, 'punteggi diversi');
+        if (s[0].G.phase === 'over' || done >= hands) return { done, G: s[0].G };
+        await tap(ps[done % ps.length], '[data-a=next]'); await ps[0].waitForTimeout(200);
+      } else if (!moved) await ps[0].waitForTimeout(20);
+    }
+  }
+  try {
+    const p = await phone(); await foto(p, 'inizio'); await p.fill('#name', 'Luca'); await tap(p, '[data-set=n][data-v="3"]'); await tap(p, '[data-a=solo]');
+    const r = await playAll([p], 99); console.log('contro il computer: partita finita in', r.done, 'mani, vince', r.G.players.find(x => x.id === r.G.winner).name); await foto(p, 'vittoria');
+    if (process.env.SOLO) return;
+    const room = 'PROVA' + Math.floor(Math.random() * 1e6), names = ['Luca', 'Marta', 'Piero', 'Gina', 'Ugo', 'Lia'], ps = [];
+    for (let i = 0; i < N; i++) { const q = await phone('#' + room); await q.fill('#name', names[i]); await q.locator('[data-a=join]:not([disabled])').click({ timeout: 40000 }); ps.push(q); }
+    await ps[0].waitForFunction(n => document.querySelectorAll('.who span').length === n, N); await foto(ps[0], 'sala');
+    await tap(ps[0], '[data-a=start]'); for (const q of ps) await q.waitForSelector('.game');
+    const m = await playAll(ps, 2); console.log('a distanza:', m.done, 'mani,', N, 'telefoni, punteggi uguali');
+    if (m.G.phase === 'end') {
+      await tap(ps[1], '[data-a=next]'); await ps[0].waitForFunction(() => document.querySelector('.game') && document.querySelector('#sheet').hidden);
+      await ps[1].reload(); await ps[1].waitForSelector('.game'); await ps[1].waitForTimeout(2500); // ricarica a partita in corso
+      const s = await Promise.all(ps.map(state)); assert(new Set(s.map(x => x.G.rev)).size === 1);
+      // chi se ne va viene sostituito dal computer e poi rientra
+      const t = s[0].G.turn, idx = s.findIndex(x => x.me.id === s[0].G.players[t].id), other = ps[(idx + 1) % N];
+      await tap(other, '[data-a=sub]'); await ps[idx].waitForSelector('[data-a=back]'); await tap(ps[idx], '[data-a=back]'); await other.waitForTimeout(300);
+      const a = await state(other); assert(!a.G.players[t].bot); const e = await playAll(ps, 1); console.log('ricarica, sostituzione e rientro ok');
+    }
+  } finally { console.log(errs.length ? 'ERRORI\n' + errs.slice(0, 5).join('\n') : 'nessun errore nella pagina'); await b.close(); if (errs.length) process.exitCode = 1; }
+})().catch(e => { console.error(e); process.exit(1); });

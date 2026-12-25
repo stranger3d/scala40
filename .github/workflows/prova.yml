@@ -1,0 +1,24 @@
+name: Prova partita
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Indirizzo del sito da provare (vuoto = copia locale)
+        default: ''
+permissions:
+  contents: read
+jobs:
+  prova:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i --no-save playwright && npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8000 >/dev/null 2>&1 &
+          sleep 1
+          node test/motore.cjs 50 && node test/partita.cjs
+        env:
+          BASE: ${{ inputs.base || 'http://localhost:8000/' }}
+          GIOCATORI: 2

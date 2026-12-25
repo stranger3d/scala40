@@ -1,0 +1,16 @@
+{
+  "name": "Dal Colorato, Scala 40",
+  "short_name": "Scala 40",
+  "description": "Scala 40 da giocare insieme dal telefono.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#17503f",
+  "theme_color": "#17503f",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

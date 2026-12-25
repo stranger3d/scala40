@@ -1,0 +1,61 @@
+/* Partita a distanza, senza account: ogni telefono si collega a piu' server MQTT pubblici.
+   Lo stato viaggia cifrato con una chiave ricavata dal codice della partita e resta memorizzato
+   sul server (retain), cosi' chi entra dopo o ricarica lo ritrova. */
+function Rete(room, on) {
+  const URLS = window.SCALA_BROKERS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+  let key, base, links = [], ready = false, G = null, P = {}, hid = 0;
+  const newer = (a, b) => !b || (a.gid !== b.gid ? a.gid > b.gid : a.rev !== b.rev ? a.rev > b.rev : JSON.stringify(a) > JSON.stringify(b));
+  const hash = async t => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+  async function seal(o) {
+    const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(o))));
+    let s = ''; for (const b of [...iv, ...ct]) s += String.fromCharCode(b); return btoa(s);
+  }
+  async function unseal(t) {
+    const b = Uint8Array.from(atob(t), c => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12))));
+  }
+  let queue = Promise.resolve(); // spedizioni in ordine
+  const send = (topic, o, only) => queue = queue.then(async () => { const m = await seal(o); (only ? [only] : links).forEach(l => { if (l.ok) l.c.publish(base + topic, m, { retain: true, qos: 1 }); }); });
+  const live = () => ready && links.some(l => l.ok);
+  function open() {
+    links.forEach(l => { l.dead = true; l.c.end(true); }); ready = false;
+    links = URLS.map(url => {
+      const l = { ok: false, g: null, p: {} };
+      l.c = mqtt.connect(url, { clientId: 'dc' + Math.random().toString(36).slice(2, 14), clean: true, keepalive: 30, reconnectPeriod: 4000, connectTimeout: 10000 });
+      l.c.on('connect', () => l.c.subscribe([base + 'g', base + 'p/+'], { qos: 1 }, e => {
+        if (e || l.dead) return;
+        l.ok = true; l.g = null; l.p = {};
+        setTimeout(() => { // stato memorizzato arrivato: aggiorna questo server se e' rimasto indietro
+          if (l.dead || !l.ok) return;
+          if (G && (!l.g || newer(G, l.g))) send('g', G, l);
+          Object.values(P).forEach(p => { if (!(l.p[p.id] >= p.t)) send('p/' + p.id, p, l); });
+          ready = true; on.status();
+        }, 1500);
+      }));
+      l.c.on('close', () => { l.ok = false; if (!l.dead) on.status(); });
+      l.c.on('error', () => { });
+      l.c.on('message', async (t, m) => {
+        let d; try { d = await unseal(m.toString()); } catch (e) { return; }
+        if (l.dead || !d) return; t = t.slice(base.length);
+        if (t === 'g') { if (!Motore.valid(d)) return; if (!l.g || newer(d, l.g)) l.g = d; if (newer(d, G)) { G = d; on.game(G); } }
+        else if (t === 'p/' + d.id && /^[a-z0-9]{1,20}$/.test(d.id) && Number.isFinite(d.t) && Number.isFinite(d.joined)) {
+          l.p[d.id] = Math.max(l.p[d.id] || 0, d.t);
+          if (d.t > (P[d.id]?.t || 0)) { P[d.id] = { id: d.id, t: d.t, joined: d.joined, gone: !!d.gone, name: String(d.name).slice(0, 14) }; on.players(); }
+        }
+      });
+      return l;
+    });
+    on.status();
+  }
+  (async () => {
+    key = await crypto.subtle.importKey('raw', await hash('scala40-chiave:' + room), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    base = 'dalcolorato-scala40/' + [...await hash('scala40-stanza:' + room)].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('') + '/';
+    open();
+    document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (hid && Date.now() - hid > 15000) open(); });
+  })();
+  return {
+    live, players: () => Object.values(P).filter(p => !p.gone).sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1)),
+    setPlayer(p) { p = { ...p, t: Math.max(Date.now(), (P[p.id]?.t || 0) + 1) }; P[p.id] = p; send('p/' + p.id, p); on.players(); },
+    setGame(g) { G = g; send('g', g); }, seed(g) { if (g && newer(g, G)) G = g; }
+  };
+}
