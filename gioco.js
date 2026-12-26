@@ -254,7 +254,7 @@
     const one = sel.length === 1 ? sel[0] : null, can = turn && !!G.drawn;
     const others = G.players.slice(G.players.indexOf(p) + 1).concat(G.players.slice(0, Math.max(0, G.players.indexOf(p))));
     const land = flat(), good = can ? M.options(sel)[0] : null, wide = innerWidth >= 760 || land, rows = wide || h.length < 7 ? [h] : [h.slice(0, Math.ceil(h.length / 2)), h.slice(Math.ceil(h.length / 2))];
-    const pad = getComputedStyle(app), w = land ? Math.min(82, (innerWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - 256) / 8.7, innerHeight * .2) : wide ? Math.min(100, (Math.min(innerWidth, 1100) - 24) / 8.4) : Math.min(84, (innerWidth - 18) / 5.5), lap = wide ? .43 : .29;
+    const pad = getComputedStyle(app), w = land ? Math.min(82, (innerWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - 256) / 8.7, innerHeight * .2) : wide ? Math.min(100, (Math.min(innerWidth, 1100) - 24) / 8.4) : Math.min(84, (innerWidth - 2 * parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lato')) - 2) / 5.5), lap = wide ? .43 : .29;
     const combs = p && !p.out && G.phase === 'play' ? M.combos(h) : [], tint = c => { const i = combs.findIndex(m => m.cards.includes(c)); if (i >= 0) return 'g' + i % 4; const q = pairs.findIndex(x => x.includes(c)); return q < 0 ? '' : 'q' + q; };
     const pairs = combs.length || p && !p.out && G.phase === 'play' ? M.almost(h.filter(c => !combs.some(m => m.cards.includes(c)))) : [], plus = c => G.phase === 'play' && !!p?.opened && G.table.some(m => M.attach(m, c).length);
     document.title = turn ? 'Tocca a te! Scala 40' : 'Dal Colorato, Scala 40';
@@ -473,7 +473,12 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
   addEventListener('resize', () => { if (page === 'game') render(); });
   // App installata su Android: al primo tocco va a schermo intero, cosi' la barra di sistema (col colore fissato all'installazione) sparisce
   if (/Android/.test(navigator.userAgent)) document.addEventListener('click', () => {
-    if (!document.fullscreenElement && matchMedia('(display-mode: standalone)').matches) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => { });
+    if (!document.fullscreenElement && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => { });
+  });
+  // Chrome a volte lascia una fascia nera all'altezza della fotocamera: ridichiarare viewport-fit gli fa rifare i conti
+  document.addEventListener('fullscreenchange', () => {
+    const v = $('meta[name=viewport]'), c = v.content; if (!document.fullscreenElement || !/viewport-fit=cover/.test(c)) return;
+    v.content = c.replace('viewport-fit=cover', 'viewport-fit=auto'); setTimeout(() => { v.content = c; }, 60);
   });
   addEventListener('hashchange', () => location.reload());
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; if (page === 'home') render(); });

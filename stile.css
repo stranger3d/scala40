@@ -8,7 +8,9 @@
 @font-face{font-family:Josefin Slab;font-weight:700;src:url(font/josefin.woff2)}
 @font-face{font-family:Figtree;font-weight:500;src:url(font/figtree-latin-500-normal.woff2)}
 @font-face{font-family:Figtree;font-weight:700;src:url(font/figtree-latin-700-normal.woff2)}
-:root{--fc:Josefin Slab,serif;--fu:Figtree,system-ui,sans-serif;--fh:var(--fu);--cbg:#fff;--cr:#d3222b;--ck:#17181c;--jolly:#f2bd4b;--onjolly:#17181c;--ongold:#17181c;--acc:var(--felt);--foglio:#fff;--ic:#24488a;--felt:#17503f;--deep:#103c2f;--line:#ffffff24;--soft:#b9d3c8;--gold:#f2bd4b;--red:#d3222b;--ink:#17181c;color-scheme:dark;--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px)}
+:root{--fc:Josefin Slab,serif;--fu:Figtree,system-ui,sans-serif;--fh:var(--fu);--cbg:#fff;--cr:#d3222b;--ck:#17181c;--jolly:#f2bd4b;--onjolly:#17181c;--ongold:#17181c;--acc:var(--felt);--foglio:#fff;--ic:#24488a;--felt:#17503f;--deep:#103c2f;--line:#ffffff24;--soft:#b9d3c8;--gold:#f2bd4b;--red:#d3222b;--ink:#17181c;color-scheme:dark;--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--lato:8px}
+/* app installata: tasti e riquadri alla stessa distanza da tutti i bordi, concentrici agli angoli tondi dello schermo */
+@media(max-width:600px) and (display-mode:standalone),(max-width:600px) and (display-mode:fullscreen),(max-height:520px) and (display-mode:standalone),(max-height:520px) and (display-mode:fullscreen){:root{--lato:14px}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body,#app{height:100%}
@@ -86,7 +88,7 @@ h1{font:800 min(11vw,46px)/1 Sora,system-ui,sans-serif;letter-spacing:-.06em;mar
 .slot{width:62px;height:87px;border-radius:8px;border:2px dashed var(--line)}
 .say{flex:1;max-width:210px;font-size:15px;line-height:1.3}
 .say b{display:block;font-size:17px}
-.stage{display:flex;gap:8px;align-items:center;background:var(--deep);margin:4px 8px;border-radius:14px;padding:6px 8px;overflow-x:auto}
+.stage{display:flex;gap:8px;align-items:center;background:var(--deep);margin:4px var(--lato);border-radius:14px;padding:6px 8px;overflow-x:auto}
 .stage .sum{flex:none;font-weight:700;font-size:15px;line-height:1.15}
 .stage .meld{background:#ffffff1f}
 .stage .meld{flex:none}.stage button.gold{margin-left:auto;flex:none;position:sticky;right:0}
@@ -99,7 +101,7 @@ h1{font:800 min(11vw,46px)/1 Sora,system-ui,sans-serif;letter-spacing:-.06em;mar
 .hc.new{box-shadow:0 0 0 2.5px #4f8df0}
 .hc.sel.new{box-shadow:0 0 0 3px var(--gold)}
 .hc.drag{z-index:9;transition:none;pointer-events:none}
-.acts{position:relative;isolation:isolate;display:flex;gap:6px;padding:8px;justify-content:center}
+.acts{position:relative;isolation:isolate;display:flex;gap:6px;padding:8px var(--lato) var(--lato);justify-content:center}
 .acts button{flex:1;max-width:190px;padding:0 6px;font-size:15px}
 
 #sheet{position:fixed;inset:0;background:#0009;display:flex;align-items:flex-end;justify-content:center;z-index:20}
@@ -188,7 +190,7 @@ h1{font:800 min(11vw,46px)/1 Sora,system-ui,sans-serif;letter-spacing:-.06em;mar
 .big{font:700 clamp(40px,12vw,72px)/1.05 var(--fc);color:var(--gold);text-align:center;animation:cala .5s cubic-bezier(.2,1.5,.4,1)}
 
 /* tavolo in verticale: tutti intorno, mazzo e scarti al centro */
-.giro .table{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:6px;align-content:start;align-items:stretch;padding:8px 8px 4px;scrollbar-width:none}
+.giro .table{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:6px;align-content:start;align-items:stretch;padding:var(--lato) var(--lato) 4px;scrollbar-width:none}
 .seat{background:#0000002b;border-radius:15px}
 .seat .opp{max-width:none;border-radius:13px}
 .seat .melds{margin:6px 5px}
@@ -198,7 +200,7 @@ h1{font:800 min(11vw,46px)/1 Sora,system-ui,sans-serif;letter-spacing:-.06em;mar
 .giro .cinque{grid-template-columns:repeat(6,minmax(0,1fr))}.cinque>.seat:not(.tutti){grid-column:span 2}.cinque>.seat:nth-child(n+4):not(.tutti){grid-column:span 3}
 .giro .empty{margin:14px auto}
 .fitti .opp{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 9px}
-.seat.mio{background:#ffffff1c;margin:2px 8px 0;flex:none;max-height:30%;overflow-y:auto;scrollbar-width:none}
+.seat.mio{background:#ffffff1c;margin:2px var(--lato) 0;flex:none;max-height:30%;overflow-y:auto;scrollbar-width:none}
 .giro .mid{position:relative;flex:none;flex-wrap:wrap;gap:14px 38px;padding:11px 56px 4px}
 .giro .pile{--w:var(--pw);width:var(--pw);height:calc(var(--pw)*1.4)}
 .giro .stock .card{box-shadow:0 0 0 .5px #0005,1.5px 1.5px 0 #e9e9e4,2px 2px 0 .5px #0006,3.5px 3.5px 0 #e9e9e4,4px 4px 0 .5px #0006}
@@ -212,12 +214,12 @@ h1{font:800 min(11vw,46px)/1 Sora,system-ui,sans-serif;letter-spacing:-.06em;mar
 .pil.tu{box-shadow:inset 0 0 0 2px var(--gold)}.pil.pieno{background:var(--gold);color:var(--ongold)}#app .pil.pieno b{color:inherit}
 .giro .seat:has(.now){box-shadow:inset 0 0 0 2px var(--gold)}
 .alone{position:absolute;border-radius:16px;box-shadow:inset 0 0 0 3px var(--gold),0 0 18px var(--gold)}
-.giro .mid .talk{position:absolute;right:8px;top:11px;height:calc(var(--pw)*1.4);justify-content:center;font-size:20px}
+.giro .mid .talk{position:absolute;right:var(--lato);top:11px;height:calc(var(--pw)*1.4);justify-content:center;font-size:20px}
 .giro .talk button{min-height:36px;flex:0 1 44px}
 
 /* telefono girato in orizzontale */
 @media(orientation:landscape) and (max-height:520px){
-.lati{--sd:clamp(150px,26.5%,250px);display:grid;grid-template-columns:var(--sd) minmax(0,1fr) var(--sd);grid-template-rows:minmax(0,1fr) auto;gap:0 8px;padding:0 8px;max-width:none;overflow:hidden}
+.lati{--sd:clamp(150px,26.5%,250px);display:grid;grid-template-columns:var(--sd) minmax(0,1fr) var(--sd);grid-template-rows:minmax(0,1fr) auto;gap:0 8px;padding:0 var(--lato);max-width:none;overflow:hidden}
 .side{display:flex;flex-direction:column;gap:6px;padding:6px 0 0;overflow-y:auto;scrollbar-width:none}
 .side .seat{flex:none}
 .side .opp{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:2px 9px;height:25px;font-size:14px}
@@ -229,7 +231,7 @@ h1{font:800 min(11vw,46px)/1 Sora,system-ui,sans-serif;letter-spacing:-.06em;mar
 .lati .combs{padding:0 2px}.lati .combs button{min-height:30px;font-size:13px}
 .lati .hand{grid-column:1/-1;grid-row:2;padding:18px 112px 12px}.lati .hc.sel,.lati .hc.sel.yes{--up:10px}
 .lati .talk{grid-column:1;grid-row:2;align-self:center;width:44px;z-index:2;font-size:20px;margin:0}.lati .talk button{min-height:33px;height:33px}
-.lati .acts{grid-column:1/-1;grid-row:2;justify-self:end;align-self:end;width:104px;flex-direction:column;padding:0 0 8px;gap:5px;z-index:2}
+.lati .acts{grid-column:1/-1;grid-row:2;justify-self:end;align-self:end;width:104px;flex-direction:column;padding:0 0 var(--lato);gap:5px;z-index:2}
 .lati .acts button{flex:none;min-height:32px;width:100%;font-size:14px}
 .lati .acts:has([data-a=undo]) [data-a=sort]{display:none}
 #flash{padding-bottom:0;flex-direction:row;flex-wrap:wrap;gap:4px 22px;align-content:center}.who1{flex:1 0 100%;text-align:center}
@@ -285,3 +287,8 @@ h1{font:800 min(11vw,46px)/1 Sora,system-ui,sans-serif;letter-spacing:-.06em;mar
 [data-veste="2"] .q0{--g:#ede8f8;--e:#8b6fd0}[data-veste="2"] .q1{--g:#ffeee2;--e:#d9803c}[data-veste="2"] .q2{--g:#e2f3f6;--e:#2f8f9c}
 [data-veste="2"] #sheet h2{font-size:26px;letter-spacing:-.02em}
 .mini.j{line-height:.95}.mini.j small{display:block;font-size:calc(13px*var(--k));letter-spacing:-.05em;margin-top:calc(4px*var(--k))}.mini.j .st{display:block;width:calc(20px*var(--k));height:calc(20px*var(--k));margin:0;fill:currentColor}
+
+/* angoli esterni dei tasti in basso, paralleli all'angolo tondo dello schermo (nella veste attuale lo sono gia': pillole) */
+@media(max-width:600px) and (display-mode:standalone),(max-width:600px) and (display-mode:fullscreen){
+html[data-veste]:not([data-veste="0"]) #app .acts button:first-of-type{border-bottom-left-radius:24px}html[data-veste]:not([data-veste="0"]) #app .acts button:last-of-type{border-bottom-right-radius:24px}
+}
