@@ -219,20 +219,23 @@ h1{font:800 min(11vw,46px)/1 Sora,system-ui,sans-serif;letter-spacing:-.06em;mar
 
 /* telefono girato in orizzontale */
 @media(orientation:landscape) and (max-height:520px){
-.lati{--sd:clamp(150px,26.5%,250px);display:grid;grid-template-columns:var(--sd) minmax(0,1fr) var(--sd);grid-template-rows:minmax(0,1fr) auto;gap:0 8px;padding:0 var(--lato);max-width:none;overflow:hidden}
-.side{display:flex;flex-direction:column;gap:6px;padding:6px 0 0;overflow-y:auto;scrollbar-width:none}
+#app{--lati:max(var(--sl),var(--sr));padding-left:var(--lati);padding-right:var(--lati)}
+.lati{--th:clamp(32px,9vh,40px);--sd:clamp(150px,26.5%,250px);display:grid;grid-template-columns:var(--sd) minmax(0,1fr) var(--sd);grid-template-rows:minmax(0,1fr) auto auto;gap:0 8px;padding:0 max(0px,var(--lato) - var(--lati)) var(--lato);max-width:none;overflow:hidden}
+.side{grid-row:1/4;display:flex;flex-direction:column;gap:6px;padding:var(--lato) 0 0;overflow-y:auto;scrollbar-width:none}
 .side .seat{flex:none}
 .side .opp{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:2px 9px;height:25px;font-size:14px}
-.mezzo{display:flex;flex-direction:column;gap:4px;min-height:0}
-.lati .mid{padding:12px 0 0;gap:8px 32px}
+.side:first-child{grid-column:1}.mezzo+.side{grid-column:3}
+.mezzo{grid-column:2;grid-row:1;display:flex;flex-direction:column;justify-content:center;gap:6px;min-height:0}
+.lati .low{grid-column:1/-1;grid-row:2;min-width:0;margin:0 112px;padding-top:6px}
+.lati .mid{padding:22px 0 0;gap:12px 32px}
 .lati .say{flex:1 0 100%;margin:0;min-height:20px;font-size:14px}.lati .say b{font-size:15px}.lati .pil{padding:2px 14px 3px}.lati .say button{min-height:32px}
 .lati .seat.mio{margin:0;max-height:48%}
 .lati .stage{margin:0;padding:3px 8px}.stage .meld{padding:2px}.stage button.gold{min-height:38px}
 .lati .combs{padding:0 2px}.lati .combs button{min-height:30px;font-size:13px}
-.lati .hand{grid-column:1/-1;grid-row:2;padding:18px 112px 12px}.lati .hc.sel,.lati .hc.sel.yes{--up:10px}
-.lati .talk{grid-column:1;grid-row:2;align-self:center;width:44px;z-index:2;font-size:20px;margin:0}.lati .talk button{min-height:33px;height:33px}
-.lati .acts{grid-column:1/-1;grid-row:2;justify-self:end;align-self:end;width:104px;flex-direction:column;padding:0 0 var(--lato);gap:5px;z-index:2}
-.lati .acts button{flex:none;min-height:32px;width:100%;font-size:14px}
+.lati .hand{grid-column:1/-1;grid-row:3;align-self:end;padding:18px 112px 8px}.lati .hc.sel,.lati .hc.sel.yes{--up:10px}
+.lati .talk{grid-column:1;grid-row:1/4;align-self:end;width:44px;z-index:2;font-size:20px;margin:0;gap:6px;padding-top:8px}#app .lati .talk button{flex:none;min-height:0;height:var(--th)}
+.lati .acts{grid-column:1/-1;grid-row:1/4;justify-self:end;align-self:end;width:104px;flex-direction:column;padding:8px 0 0;gap:6px;z-index:2}
+.lati .acts button{flex:none;min-height:0;height:var(--th);width:100%;font-size:14px}
 .lati .acts:has([data-a=undo]) [data-a=sort]{display:none}
 #flash{padding-bottom:0;flex-direction:row;flex-wrap:wrap;gap:4px 22px;align-content:center}.who1{flex:1 0 100%;text-align:center}
 .fm b{font-size:21px}

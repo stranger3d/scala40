@@ -68,10 +68,13 @@
   function fitAll() {
     const g = $('.giro'); if (!g) return;
     if (g.classList.contains('lati')) {
-      const c = $('.mezzo'), mio = $('.mio .melds');
-      document.querySelectorAll('.side').forEach(s => { const S = [...s.querySelectorAll('.melds')], n = s.children.length, tall = (s.clientHeight - 6 - n * 31) / S.length - 11; S.forEach(b => fit(b, tall, 1.5, .7)); });
+      const c = $('.mezzo'), mio = $('.mio .melds'), acts = $('.acts'), hd = $('.hand');
+      // i riquadri ai lati finiscono sopra i tasti; la carta piu' bassa del ventaglio sta alla stessa altezza dell'ultimo tasto
+      document.querySelectorAll('.side').forEach((s, i) => { s.style.marginBottom = (i ? acts : $('.talk')).offsetHeight + 'px'; });
+      hd.style.paddingBottom = Math.max(0, 8 + Math.max(0, ...[...hd.querySelectorAll('.hc')].map(e => e.getBoundingClientRect().bottom)) - acts.getBoundingClientRect().bottom) + 'px';
+      document.querySelectorAll('.side').forEach(s => { const S = [...s.querySelectorAll('.melds')], n = s.children.length, tall = (s.clientHeight - parseFloat(getComputedStyle(s).paddingTop) - n * 31) / S.length - 11; S.forEach(b => fit(b, tall, 1.5, .7)); });
       if (mio) fit(mio, 49, 1, .8);
-      const rest = [...c.children].slice(1).reduce((h, e) => h + e.offsetHeight + 4, 0) + $('.say').offsetHeight + 20;
+      const rest = [...c.children].slice(1).reduce((h, e) => h + e.offsetHeight + 4, 0) + $('.say').offsetHeight + 40;
       g.style.setProperty('--pw', Math.max(44, Math.min(98, (c.clientHeight - rest) / 1.4)) + 'px'); return;
     }
     const t = $('.table'), my = $('.mio .melds'), S = [...t.querySelectorAll('.melds')], big = innerHeight > 850 && innerWidth > 700;
@@ -281,7 +284,7 @@
       const pw = Math.max(58, Math.min(innerWidth >= 760 ? 110 : 90, innerHeight * .118));
       const heap = G.disc.slice(-7).map((c, i, L) => i === L.length - 1 ? card(c, '', messy(c)) : card(c, '', messy(c)).replace(/data-c="\d+"/, '')).join('');
       // telefono girato: avversari ai due lati, in mezzo mazzo, scarti e le mie carte calate
-      if (land) table = `<div class="game giro lati" style="--pw:80px"><div class="side">${others.filter((o, i) => i % 2 === 0).map(seat).join('')}</div><div class="mezzo"><div class="mid">${stock}${disc(heap || '<div class="slot"></div>')}${saying}</div>${my || loose ? `<div class="seat mio">${melds(my + loose)}</div>` : ''}${low}</div><div class="side">${others.filter((o, i) => i % 2).map(seat).join('')}</div>${buttons}`;
+      if (land) table = `<div class="game giro lati" style="--pw:80px"><div class="side">${others.filter((o, i) => i % 2 === 0).map(seat).join('')}</div><div class="mezzo"><div class="mid">${stock}${disc(heap || '<div class="slot"></div>')}${saying}</div>${my || loose ? `<div class="seat mio">${melds(my + loose)}</div>` : ''}</div><div class="side">${others.filter((o, i) => i % 2).map(seat).join('')}</div>${buttons}${low}`;
       else table = `<div class="game giro" style="--pw:${pw}px"><div class="table ${n > cols && cols < 3 ? 'fitti' : ''} ${n === 3 && cols === 2 ? 'tre' : n === 5 && cols === 3 ? 'cinque' : ''}" data-cols="${cols}" style="--cols:${cols}">${others.map(seat).join('')}${loose ? `<div class="seat tutti">${melds(loose)}</div>` : ''}${G.table.length ? '' : empty}</div>
 <div class="mid">${stock}${disc(heap || '<div class="slot"></div>')}${buttons}${saying}</div>${my ? `<div class="seat mio">${melds(my)}</div>` : ''}`;
     }
