@@ -53,7 +53,7 @@
   const FACE = '<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14.500q4 4 8 0M9 9.500v.1M15 9.500v.1"/></svg>';
   const REACT = ['😂', '😮', '👏', '😡', '🤔', '😭', '🍀', '❤️', 'Bella mossa!', 'Dai, muoviti!', 'Che fortuna!', 'Ci sono quasi!', 'Uffa!', 'Ti ho visto!'];
   const flat = () => innerWidth > innerHeight && innerHeight <= 520; // telefono girato
-  const bend = (i, n, w, wide) => { const k = i - (n - 1) / 2, a = wide === 2 ? 1.1 : wide ? 1.7 : 2.6; return `--r:${(k * a).toFixed(2)}deg;--y:${(k * k * w * (wide === 2 ? .004 : wide ? .0085 : .016)).toFixed(1)}px`; }; // ventaglio
+  const bend = (i, n, w, wide) => { const k = i - (n - 1) / 2, a = wide === 2 ? .8 : wide ? 1.7 : 2.6; return `--r:${(k * a).toFixed(2)}deg;--y:${(k * k * w * (wide === 2 ? .0025 : wide ? .0085 : .016)).toFixed(1)}px`; }; // ventaglio
   const messy = c => { const a = (c * 7919 + 13) % 1000, b = (c * 104729 + 7) % 1000; return `style="transform:translate(${((b % 17 - 8) * 1.3).toFixed(1)}%,${((a % 11 - 5) * 1.1).toFixed(1)}%) rotate(${((a % 27 - 13) * 1.1).toFixed(1)}deg)"`; }; // ogni scarto cade storto a modo suo, sempre uguale
   // Combinazioni piu' grandi possibile nello spazio di ogni giocatore; tall = altezza disponibile
   function fit(box, tall, top, least) {
@@ -68,12 +68,11 @@
   function fitAll() {
     const g = $('.giro'); if (!g) return;
     if (g.classList.contains('lati')) {
-      const c = $('.mezzo'), mio = $('.mio .melds'), acts = $('.acts'), hd = $('.hand');
-      // i riquadri ai lati finiscono sopra i tasti; la carta piu' bassa del ventaglio sta alla stessa altezza dell'ultimo tasto
-      document.querySelectorAll('.side').forEach((s, i) => { s.style.marginBottom = (i ? acts : $('.talk')).offsetHeight + 'px'; });
-      hd.style.paddingBottom = Math.max(0, 8 + Math.max(0, ...[...hd.querySelectorAll('.hc')].map(e => e.getBoundingClientRect().bottom)) - acts.getBoundingClientRect().bottom) + 'px';
-      document.querySelectorAll('.side').forEach(s => { const S = [...s.querySelectorAll('.melds')], n = s.children.length, tall = (s.clientHeight - parseFloat(getComputedStyle(s).paddingTop) - n * 31) / S.length - 11; S.forEach(b => fit(b, tall, 1.5, .7)); });
+      const c = $('.mezzo'), mio = $('.mio .melds'), hd = $('.hand');
+      // l'angolo piu' basso del ventaglio sta alla stessa distanza dal bordo degli altri margini
+      hd.style.paddingBottom = Math.max(0, 8 + Math.max(0, ...[...hd.querySelectorAll('.hc')].map(e => e.getBoundingClientRect().bottom)) - hd.getBoundingClientRect().bottom) + 'px';
       if (mio) fit(mio, 49, 1, .8);
+      document.querySelectorAll('.side').forEach(s => { const S = [...s.querySelectorAll('.melds')], n = s.children.length, tall = (s.clientHeight - parseFloat(getComputedStyle(s).paddingTop) - n * 31) / S.length - 11; S.forEach(b => fit(b, tall, 1.5, .62)); });
       const rest = [...c.children].slice(1).reduce((h, e) => h + e.offsetHeight + 4, 0) + $('.say').offsetHeight + 40;
       g.style.setProperty('--pw', Math.max(44, Math.min(98, (c.clientHeight - rest) / 1.4)) + 'px'); return;
     }
@@ -171,11 +170,12 @@
     const off = { backgroundColor: 'transparent', backgroundImage: 'none', boxShadow: 'none' }; el.animate([off, off], { duration: 370 });
   }
   let turno = ''; // chi aveva il turno all'ultimo disegno: quando cambia, l'alone passa da uno all'altro
-  const posto = id => id === me.id ? $('.pil') : $(`.opp[data-p="${id}"]`)?.closest('.seat');
-  function halo(o, id) {
-    const n = posto(id)?.getBoundingClientRect(); if (!o || !n || calm()) return;
-    const d = document.createElement('div'), at = r => ({ left: r.x + 'px', top: r.y + 'px', width: r.width + 'px', height: r.height + 'px' }); d.className = 'alone'; $('#volo').append(d);
-    d.animate([{ ...at(o), opacity: 1 }, { ...at(n), opacity: 1, offset: .8 }, { ...at(n), opacity: 0 }], { duration: 620, easing: MOLLA }).onfinish = () => d.remove();
+  const posto = id => id === me.id ? $('.pil') : $(`.opp[data-p="${id}"]`);
+  function halo(o, id) { // la targhetta gialla viaggia piena da un giocatore all'altro; solo quando arriva compaiono testo e contorni
+    const el = posto(id), n = el?.getBoundingClientRect(), v = $('#volo .alone'); if (v) { o = v.getBoundingClientRect(); v.remove(); } if (!o || !n || calm()) return;
+    const via = 440, d = document.createElement('div'), at = r => ({ left: r.x + 'px', top: r.y + 'px', width: r.width + 'px', height: r.height + 'px' }); d.className = 'alone'; d.style.borderRadius = getComputedStyle(el).borderRadius; $('#volo').append(d);
+    d.animate([{ ...at(o), opacity: 1, easing: 'cubic-bezier(.35,1.2,.5,1)' }, { ...at(n), opacity: 1, offset: .72 }, { ...at(n), opacity: 0 }], { duration: via / .72, fill: 'forwards' }).onfinish = () => d.remove();
+    document.body.classList.add('viaggio'); clearTimeout(halo.t); halo.t = setTimeout(() => document.body.classList.remove('viaggio'), via); // una classe, cosi' resiste se il tavolo si ridisegna nel frattempo
   }
   let lastReact = 0;
   function bubble(id, x) { // reazione vicino al nome di chi la manda
@@ -266,7 +266,8 @@
     const one = sel.length === 1 ? sel[0] : null, can = turn && !!G.drawn;
     const others = G.players.slice(G.players.indexOf(p) + 1).concat(G.players.slice(0, Math.max(0, G.players.indexOf(p))));
     const land = flat(), good = can ? M.options(sel)[0] : null, wide = innerWidth >= 760 || land, rows = wide || h.length < 7 ? [h] : [h.slice(0, Math.ceil(h.length / 2)), h.slice(Math.ceil(h.length / 2))];
-    const pad = getComputedStyle(app), w = land ? Math.min(82, (innerWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - 256) / 8.7, innerHeight * .2) : wide ? Math.min(100, (Math.min(innerWidth, 1100) - 24) / 8.4) : Math.min(84, (innerWidth - 2 * parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lato')) - 2) / 5.5), lap = wide ? .43 : .29;
+    const pad = getComputedStyle(app), largo = innerWidth - Math.max(28, parseFloat(pad.paddingLeft) + parseFloat(pad.paddingRight)) - 28; // telefono girato: la mano prende tutta la larghezza
+    const w = land ? Math.min(innerHeight * [.27, .27, .25, .225, .22, .22][others.length], largo / 7) : wide ? Math.min(100, (Math.min(innerWidth, 1100) - 24) / 8.4) : Math.min(84, (innerWidth - 2 * parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lato')) - 2) / 5.5), lap = land ? Math.max(.28, 1 - (largo / w - 1) / Math.max(1, h.length - 1)).toFixed(3) : wide ? .43 : .29;
     const combs = p && !p.out && G.phase === 'play' ? M.combos(h) : [], tint = c => { const i = combs.findIndex(m => m.cards.includes(c)); if (i >= 0) return 'g' + i % 4; const q = pairs.findIndex(x => x.includes(c)); return q < 0 ? '' : 'q' + q; };
     const pairs = combs.length || p && !p.out && G.phase === 'play' ? M.almost(h.filter(c => !combs.some(m => m.cards.includes(c)))) : [], plus = c => G.phase === 'play' && !!p?.opened && G.table.some(m => M.attach(m, c).length);
     document.title = turn ? 'Tocca a te! Scala 40' : 'Dal Colorato, Scala 40';
@@ -284,7 +285,7 @@
       const pw = Math.max(58, Math.min(innerWidth >= 760 ? 110 : 90, innerHeight * .118));
       const heap = G.disc.slice(-7).map((c, i, L) => i === L.length - 1 ? card(c, '', messy(c)) : card(c, '', messy(c)).replace(/data-c="\d+"/, '')).join('');
       // telefono girato: avversari ai due lati, in mezzo mazzo, scarti e le mie carte calate
-      if (land) table = `<div class="game giro lati" style="--pw:80px"><div class="side">${others.filter((o, i) => i % 2 === 0).map(seat).join('')}</div><div class="mezzo"><div class="mid">${stock}${disc(heap || '<div class="slot"></div>')}${saying}</div>${my || loose ? `<div class="seat mio">${melds(my + loose)}</div>` : ''}</div><div class="side">${others.filter((o, i) => i % 2).map(seat).join('')}</div>${buttons}${low}`;
+      if (land) table = `<div class="game giro lati" style="--pw:80px"><div class="side">${others.filter((o, i) => i % 2 === 0).map(seat).join('')}</div><div class="mezzo"><div class="mid">${stock}${disc(heap || '<div class="slot"></div>')}${saying}</div></div><div class="side">${others.filter((o, i) => i % 2).map(seat).join('')}</div>${buttons}<div class="fila">${my || loose ? `<div class="seat mio">${melds(my + loose)}</div>` : ''}${low}</div>`;
       else table = `<div class="game giro" style="--pw:${pw}px"><div class="table ${n > cols && cols < 3 ? 'fitti' : ''} ${n === 3 && cols === 2 ? 'tre' : n === 5 && cols === 3 ? 'cinque' : ''}" data-cols="${cols}" style="--cols:${cols}">${others.map(seat).join('')}${loose ? `<div class="seat tutti">${melds(loose)}</div>` : ''}${G.table.length ? '' : empty}</div>
 <div class="mid">${stock}${disc(heap || '<div class="slot"></div>')}${buttons}${saying}</div>${my ? `<div class="seat mio">${melds(my)}</div>` : ''}`;
     }
