@@ -1,6 +1,8 @@
 /* Disegni originali delle carte, in SVG 250x350. */
 const Carte = (() => {
-  const RED = '#d3222b', INK = '#17181c', BLUE = '#1c3f7c', GOLD = '#e9b03a', SKIN = '#f6dcc0';
+  // vesti: 0 classica, 1 circolo elegante (avorio e oro), 2 moderno pulito (un seme grande)
+  const INCHIOSTRI = [['#d3222b', '#17181c', '#1c3f7c', '#e9b03a'], ['#a02a2a', '#231d18', '#1f3a56', '#c9a55d'], ['#e0343a', '#14161a', '#2f6fe4', '#4c8dff']];
+  let [RED, INK, BLUE, GOLD] = INCHIOSTRI[0]; const SKIN = '#f6dcc0';
   const color = s => s < 2 ? RED : INK;
   // semi in un quadrato 100x100
   const PIP = [
@@ -11,7 +13,7 @@ const Carte = (() => {
   const pip = (s, x, y, z, flip) => `<path d="${PIP[s]}" fill="${color(s)}" transform="translate(${x} ${y})${flip ? ' rotate(180)' : ''} scale(${z / 100}) translate(-50 -50)"/>`;
   const both = g => g + `<g transform="rotate(180 125 175)">${g}</g>`;
   const index = (s, r) => {
-    const t = Motore.RANKS[r], one = x => `<text x="${x}" y="58" text-anchor="middle" font-size="${t === '10' ? 60 : t === 'Q' ? 56 : 68}" ${t === '10' ? 'letter-spacing="-7"' : ''} fill="${color(s)}" stroke="${color(s)}" stroke-width="1.6">${t}</text>` + pip(s, x, 84, 30);
+    const t = Motore.RANKS[r], one = x => `<text x="${x}" y="${t === 'J' && GOLD === '#c9a55d' ? 51 : 58}" text-anchor="middle" font-size="${t === '10' ? 60 : t === 'Q' ? 56 : 68}" ${t === '10' ? 'letter-spacing="-7"' : ''} fill="${color(s)}" stroke="${color(s)}" stroke-width="1.6">${t}</text>` + pip(s, x, 84, 30);
     return both(one(t === '10' ? 30 : 29) + one(t === '10' ? 218 : 221));
   };
   // posizioni dei semi grandi: colonne L C R, righe da 0 (alto) a 1 (basso)
@@ -70,6 +72,12 @@ const Carte = (() => {
 <path d="M103 149q7-6 13 0M134 149q7-6 13 0" fill="none" ${l}/><g fill="${INK}"><circle cx="110" cy="156" r="3"/><circle cx="140" cy="156" r="3"/></g><circle cx="125" cy="167" r="6" fill="${RED}" ${l}/><g fill="${RED}" opacity=".35"><circle cx="103" cy="170" r="6"/><circle cx="147" cy="170" r="6"/></g><path d="M106 177Q125 184 144 177 140 196 125 196T106 177Z" fill="#fff" ${l}/><path d="M112 186Q125 191 138 186" fill="none" stroke="${INK}" stroke-width="1.4"/>
 <text x="128" y="276" text-anchor="middle" font-size="30" letter-spacing="6" fill="${INK}" stroke="${INK}">JOLLY</text>` + mark(292, .85);
   }
+  // veste moderna: indice, un solo seme grande; figure con la lettera in cornice
+  const plain = k => {
+    if (k > 51) { const a = k === 52 ? RED : INK, star = z => 'M' + Array.from({ length: 10 }, (_, i) => { const q = i % 2 ? z * .42 : z, u = i * Math.PI / 5; return (q * Math.sin(u)).toFixed(1) + ' ' + (-q * Math.cos(u)).toFixed(1); }).join('L') + 'Z', c = x => `<path d="${star(19)}" fill="${a}" transform="translate(${x} 36)"/>`; return both(c(31) + c(219)) + `<path d="${star(66)}" fill="${BLUE}" stroke="${BLUE}" stroke-width="8" stroke-linejoin="round" transform="translate(125 160)"/><text x="125" y="272" text-anchor="middle" font-size="34" letter-spacing="2" fill="${INK}">JOLLY</text>`; }
+    const s = Math.floor(k / 13), n = k % 13 + 1;
+    return index(s, n) + (n > 10 ? `<rect x="62" y="34" width="126" height="282" rx="16" fill="${color(s)}" fill-opacity=".07" stroke="${color(s)}" stroke-width="5"/><text x="125" y="182" text-anchor="middle" font-size="132" fill="${color(s)}">${Motore.RANKS[n]}</text>` + pip(s, 125, 246, 72) : pip(s, 125, 175, 112));
+  };
   const face = k => k > 51 ? joker(k === 52) : (() => { const s = Math.floor(k / 13), r = k % 13 + 1; return index(s, r) + (r > 10 ? court(s, r) : r > 1 ? pips(s, r) : pip(s, 125, 175, 104) + (s === 0 ? mark(262) : '')); })();
 
   // Retro: reticolo, piccoli rombi e volute calcolate, specchiate sui due assi
@@ -83,6 +91,15 @@ const Carte = (() => {
     const star = Array.from({ length: 8 }, (_, i) => `<path d="M0 -15L3.5 -5 0 -2 -3.5 -5Z" transform="rotate(${i * 45}) scale(${i % 2 ? .75 : 1})"/>`).join('');
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 350"><defs><pattern id="p" width="7" height="10" patternUnits="userSpaceOnUse"><rect width="7" height="10" fill="#fff"/><path d="M0 0L7 10M7 0L0 10" stroke="${BLUE}" stroke-width="1.7"/></pattern></defs><rect width="250" height="350" fill="url(#p)"/><rect x="25" y="25" width="200" height="300" rx="5" fill="${NAVY}"/><rect x="29" y="29" width="192" height="292" rx="3" fill="none" stroke="#fff" stroke-width="2.4"/><path d="${di}" fill="none" stroke="#fff" stroke-width="1.1"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="${NAVY}" stroke-width="15">${four}</g><g stroke="#fff" stroke-width="2.6">${four.replace(/id="q"/, 'id="w"').replace('#q', '#w')}</g></g><g transform="translate(125 175)"><circle r="24" fill="${NAVY}" stroke="#fff" stroke-width="3"/><circle r="18.5" fill="none" stroke="#fff" stroke-width="1"/><g fill="#fff">${star}</g></g></svg>`;
   }
-  const defs = () => '<clipPath id="mezza"><path d="M60 28H190V175H60Z"/></clipPath><clipPath id="fig"><path d="M60 28H190V322H60Z"/></clipPath>' + Array.from({ length: 54 }, (_, k) => `<symbol id="k${k}" viewBox="0 0 250 350">${face(k)}</symbol>`).join('') + PIP.map((d, s) => `<symbol id="s${s}" viewBox="0 0 100 100"><path d="${d}" fill="${color(s)}"/></symbol>`).join('');
-  return { defs, PIP, backUrls: [['#1c3f7c', '#122a55'], ['#c5303a', '#a81e2a'], ['#2b7d5c', '#175a40'], ['#4a4a52', '#1d1d22']].map(c => 'url("data:image/svg+xml,' + encodeURIComponent(back(...c)) + '")'), color };
+  function backPlain(c, d) { // riga diagonale e quattro semi
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 350"><defs><pattern id="p" width="36" height="36" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="36" height="36" fill="${d}"/><rect width="18" height="36" fill="${c}"/></pattern></defs><rect width="250" height="350" fill="#fff"/><rect x="16" y="16" width="218" height="318" rx="12" fill="url(#p)"/>${[[0, 98, 146], [2, 152, 146], [3, 98, 204], [1, 152, 204]].map(([s, x, y]) => `<path d="${PIP[s]}" fill="#fff" transform="translate(${x} ${y}) scale(.42) translate(-50 -50)"/>`).join('')}</svg>`;
+  }
+  const url = x => 'url("data:image/svg+xml,' + encodeURIComponent(x) + '")';
+  // dorsi di ogni veste: blu, rosso, verde, nero
+  const backs = [[['#1c3f7c', '#122a55'], ['#c5303a', '#a81e2a'], ['#2b7d5c', '#175a40'], ['#4a4a52', '#1d1d22']].map(c => url(back(...c))),
+    [['#24405f', '#14283f'], ['#6d2029', '#4d141c'], ['#1f5a45', '#0f3a2c'], ['#3a332c', '#1d1814']].map(c => url(back(...c).replaceAll('#fff', '#d0ad66'))),
+    [['#3566b8', '#29529a'], ['#c23b45', '#a52d37'], ['#2c8765', '#20704f'], ['#3b4250', '#2b313d']].map(c => url(backPlain(...c)))];
+  const paint = (k, v) => v === 2 ? plain(k) : v ? face(k).replaceAll('#fff', '#f7f0de').replaceAll('#f0c02e', '#d2ae5e') : face(k);
+  const defs = (v = 0) => ([RED, INK, BLUE, GOLD] = INCHIOSTRI[v], 0) || '<clipPath id="mezza"><path d="M60 28H190V175H60Z"/></clipPath><clipPath id="fig"><path d="M60 28H190V322H60Z"/></clipPath>' + Array.from({ length: 54 }, (_, k) => `<symbol id="k${k}" viewBox="0 0 250 350">${paint(k, v)}</symbol>`).join('') + PIP.map((d, s) => `<symbol id="s${s}" viewBox="0 0 100 100"><path d="${d}" fill="${color(s)}"/></symbol>`).join('');
+  return { defs, PIP, backs };
 })();

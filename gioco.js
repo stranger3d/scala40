@@ -9,11 +9,23 @@
   const me = store('io') || { id: Math.random().toString(36).slice(2, 12), name: '' }; store('io', me);
   const pref = store('pref') || { n: 2, limit: 101 };
   if (!pref.v) { pref.v = 3; pref.sort = 'comb'; } // dalla versione 3 la mano parte ordinata per combinazioni
-  for (const [k, v] of Object.entries({ felt: 0, back: 0, suono: 1, vibra: 1 })) if (!Number.isInteger(pref[k])) pref[k] = v;
-  const FELT = [['#17503f', '#103c2f', '#b9d3c8'], ['#1d446e', '#132f4e', '#bccfe3'], ['#7d2632', '#5a1923', '#edc9cd'], ['#7d66ab', '#55437c', '#f7f3fe']];
-  function dress() { const f = FELT[pref.felt] || FELT[0]; ['felt', 'deep', 'soft'].forEach((k, i) => document.documentElement.style.setProperty('--' + k, f[i])); $('meta[name=theme-color]')?.setAttribute('content', f[0]); $('link[rel=manifest]')?.setAttribute('href', pref.felt ? `manifest-${pref.felt}.webmanifest` : 'manifest.webmanifest'); } // nell'app installata Android colora la barra in basso dal manifest, non dalla pagina
+  for (const [k, v] of Object.entries({ veste: 0, felt: 0, back: 0, felt1: 0, back1: 1, felt2: 0, back2: 4, suono: 1, vibra: 1 })) if (!Number.isInteger(pref[k])) pref[k] = v;
+  if (pref.veste < 0 || pref.veste > 2) pref.veste = 0;
+  const own = k => k + (pref.veste || ''); // ogni veste ricorda il suo tavolo e il suo retro
+  // colori del tavolo per veste: panno, scuro, testo tenue, centro del panno
+  const FELT = [
+    [['#17503f', '#103c2f', '#b9d3c8'], ['#1d446e', '#132f4e', '#bccfe3'], ['#7d2632', '#5a1923', '#edc9cd'], ['#7d66ab', '#55437c', '#f7f3fe']],
+    [['#0e382d', '#0a281f', '#cfd6bf', '#185341'], ['#10263f', '#0a1a2d', '#c9d0d6', '#1d4167'], ['#451219', '#2f0b10', '#e4cbb9', '#6d212b'], ['#34264f', '#231838', '#d8cfe0', '#54407b']],
+    [['#15171b', '#22262d', '#a3a9b4'], ['#111a2b', '#1e2a42', '#a5b1c8'], ['#12201b', '#1f322b', '#a3b8af'], ['#1d1729', '#2e263f', '#b3aac6']]];
+  const FELTS = [['Verde', 'Blu', 'Rosso', 'Lilla'], ['Verde', 'Blu', 'Rosso', 'Viola'], ['Antracite', 'Blu', 'Verde', 'Viola']];
+  function dress() {
+    const n = pref[own('felt')], f = FELT[pref.veste][n] || FELT[pref.veste][0], root = document.documentElement, m = pref.veste * 4 + n;
+    root.dataset.veste = pref.veste; ['felt', 'deep', 'soft', 'luce'].forEach((k, i) => root.style.setProperty('--' + k, f[i] || f[0]));
+    $('meta[name=theme-color]')?.setAttribute('content', f[0]);
+    $('link[rel=manifest]')?.setAttribute('href', m ? `manifest-${m}.webmanifest` : 'manifest.webmanifest'); // nell'app installata Android colora la barra in basso dal manifest, non dalla pagina
+  }
   dress();
-  const deck = c => pref.back ? pref.back - 1 : c > 53 ? 1 : 0; // 0 = due mazzi, blu e rosso
+  const deck = c => pref[own('back')] ? pref[own('back')] - 1 : c > 53 ? 1 : 0; // 0 = due mazzi, blu e rosso
   let audio = null; // il suono si puo' usare solo dopo il primo tocco
   document.addEventListener('pointerdown', () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch (e) { } });
   function ring() {
@@ -23,8 +35,8 @@
   }
   let byHand = false; // carte spostate a mano: non riordinare da solo
   let G = null, net = null, sel = [], staged = [], order = [], fresh = null, sheet = '', drag = null, late = false, timer, driver = '', seen = '', ask = null, page = 'home';
-  $('#defs').innerHTML = Carte.defs();
-  document.head.append(Object.assign(document.createElement('style'), { textContent: Carte.backUrls.map((u, i) => `.back.d${i}{background-image:${u}}`).join('') }));
+  $('#defs').innerHTML = Carte.defs(pref.veste);
+  document.head.append(Object.assign(document.createElement('style'), { textContent: Carte.backs.map((L, v) => L.map((u, i) => `[data-veste="${v}"] .back.d${i}{background-image:${u}}`).join('')).join('') }));
 
   /* ---------- Pezzi ---------- */
   const card = (c, cls = '', at = '', plus = false) => `<svg class="card ${cls}" data-c="${c}" ${at} ${plus ? 'viewBox="0 0 250 350"' : ''}><use href="#k${c % 54}"/>${plus ? '<g><circle cx="33" cy="128" r="25" fill="#1c8a5a" stroke="#fff" stroke-width="4"/><path d="M33 115v26M20 128h26" stroke="#fff" stroke-width="7" stroke-linecap="round"/></g>' : ''}</svg>`;
@@ -33,7 +45,7 @@
   const red = c => !M.isJ(c) && M.suit(c) < 2 ? 'r' : '';
   function mini(c, m, i, track) { // carta piccola; il jolly mostra anche che carta sostituisce
     const j = M.isJ(c), r = j ? (m.t === 'seq' ? m.lo + i : m.r) : M.rank(c), s = j ? (m.t === 'seq' ? m.s : -1) : M.suit(c);
-    return `<span class="mini ${red(c)} ${j ? 'j' : ''} ${track && G?.ev?.c === c ? 'new' : ''}" ${track ? `data-c="${c}"` : ''}>${j ? '★' + (s < 0 ? '' : '') : M.RANKS[r]}${j ? `<small style="display:block;font-size:14px;letter-spacing:-1px;margin-top:3px">${M.RANKS[r]}${s < 0 ? '' : ['♥', '♦', '♣', '♠'][s]}</small>` : `<svg><use href="#s${s}"/></svg>`}</span>`;
+    return `<span class="mini ${red(c)} ${j ? 'j' : ''} ${track && G?.ev?.c === c ? 'new' : ''}" ${track ? `data-c="${c}"` : ''}>${j ? '<svg class="st" viewBox="0 0 100 100"><path d="M50 4L62 37 97 38 69 59 79 93 50 73 21 93 31 59 3 38 38 37Z"/></svg>' : M.RANKS[r]}${j ? `<small>${M.RANKS[r]}${s < 0 ? '' : ['♥', '♦', '♣', '♠'][s]}</small>` : `<svg><use href="#s${s}"/></svg>`}</span>`;
   }
   const MANY = ['', 'assi', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove', 'dieci', 'fanti', 'donne', 're'];
   const title = m => m.t === 'seq' ? 'Scala di ' + M.SUITS[m.s] : (m.cards.length > 3 ? 'Poker di ' : 'Tris di ') + MANY[m.r];
@@ -58,7 +70,7 @@
     if (g.classList.contains('lati')) {
       const c = $('.mezzo'), mio = $('.mio .melds');
       document.querySelectorAll('.side').forEach(s => { const S = [...s.querySelectorAll('.melds')], n = s.children.length, tall = (s.clientHeight - 6 - n * 31) / S.length - 11; S.forEach(b => fit(b, tall, 1.5, .7)); });
-      if (mio) fit(mio, 56, 1.15, .8);
+      if (mio) fit(mio, 49, 1, .8);
       const rest = [...c.children].slice(1).reduce((h, e) => h + e.offsetHeight + 4, 0) + $('.say').offsetHeight + 20;
       g.style.setProperty('--pw', Math.max(44, Math.min(98, (c.clientHeight - rest) / 1.4)) + 'px'); return;
     }
@@ -160,8 +172,8 @@
     show(`<h2>Classifica di famiglia</h2>${L.length ? `<table><thead><tr><th>Giocatore</th><th>Vinte</th><th>Mani chiuse</th><th>Giocate</th></tr></thead><tbody>${L.map(r => `<tr><td>${esc(r.n)}</td><td><b>${r.v}</b></td><td>${r.c}</td><td>${r.g}</td></tr>`).join('')}</tbody></table>` : '<p>Qui compariranno partite vinte e mani chiuse di chi gioca con te, dopo la prima mano con gli amici.</p>'}${solo.length ? `<p>Contro il computer: ${solo.filter(g => g.win === g.me).length} vinte su ${solo.length}.</p>` : ''}<p class="small">Conta le partite giocate da questo telefono. I giocatori si riconoscono dal nome, quindi usate sempre lo stesso.</p><button class="main" data-a="close">Chiudi</button>${all.length ? '<button data-a="zero">Azzera la classifica</button>' : ''}`, 'rank');
   }
   function settings() {
-    const seg = (k, list) => `<div class="seg">${list.map((t, v) => `<button data-set="${k}" data-v="${v}" aria-pressed="${pref[k] === v}">${t}</button>`).join('')}</div>`;
-    show(`<h2>Impostazioni</h2><h3>Tavolo</h3>${seg('felt', ['Verde', 'Blu', 'Rosso', 'Lilla'])}<h3>Retro delle carte</h3><div class="backs">${['Misto', 'Blu', 'Rosso', 'Verde', 'Nero'].map((t, v) => `<button data-set="back" data-v="${v}" aria-pressed="${pref.back === v}"><span>${(v ? [v - 1] : [0, 1]).map(i => `<i class="card back d${i}"></i>`).join('')}</span>${t}</button>`).join('')}</div><h3>Quando tocca a te</h3><div class="row"><div><p class="small">Suono</p>${seg('suono', ['No', 'Sì'])}</div><div><p class="small">Vibrazione</p>${seg('vibra', ['No', 'Sì'])}</div></div>${navigator.vibrate ? '' : '<p class="small">Questo telefono non permette la vibrazione dal browser: usa il suono.</p>'}<button class="main" data-a="close">Fatto</button>`, 'set');
+    const seg = (k, list) => `<div class="seg">${list.map((t, v) => `<button data-set="${k}" data-v="${v}" aria-pressed="${pref[k in { felt: 1, back: 1 } ? own(k) : k] === v}">${t}</button>`).join('')}</div>`;
+    show(`<h2>Impostazioni</h2><h3>Veste</h3><div class="vesti">${['Attuale', 'Circolo elegante', 'Moderno pulito'].map((t, v) => `<button data-set="veste" data-v="${v}" aria-pressed="${pref.veste === v}"><span class="v${v}"><i>A<svg viewBox="0 0 100 100"><path d="${Carte.PIP[0]}"/></svg></i><i>K<svg viewBox="0 0 100 100"><path d="${Carte.PIP[3]}"/></svg></i></span>${t}</button>`).join('')}</div><h3>Tavolo</h3>${seg('felt', FELTS[pref.veste])}<h3>Retro delle carte</h3><div class="backs">${['Misto', 'Blu', 'Rosso', 'Verde', 'Nero'].map((t, v) => `<button data-set="back" data-v="${v}" aria-pressed="${pref[own('back')] === v}"><span>${(v ? [v - 1] : [0, 1]).map(i => `<i class="card back d${i}"></i>`).join('')}</span>${t}</button>`).join('')}</div><h3>Quando tocca a te</h3><div class="row"><div><p class="small">Suono</p>${seg('suono', ['No', 'Sì'])}</div><div><p class="small">Vibrazione</p>${seg('vibra', ['No', 'Sì'])}</div></div>${navigator.vibrate ? '' : '<p class="small">Questo telefono non permette la vibrazione dal browser: usa il suono.</p>'}<button class="main" data-a="close">Fatto</button>`, 'set');
   }
   function party(p) { // festa per chi chiude la mano
     const f = $('#flash'), mineWin = p.id === me.id, over = G.phase === 'over' && G.winner === p.id;
@@ -225,7 +237,7 @@
     const one = sel.length === 1 ? sel[0] : null, can = turn && !!G.drawn;
     const others = G.players.slice(G.players.indexOf(p) + 1).concat(G.players.slice(0, Math.max(0, G.players.indexOf(p))));
     const land = flat(), good = can ? M.options(sel)[0] : null, wide = innerWidth >= 760 || land, rows = wide || h.length < 7 ? [h] : [h.slice(0, Math.ceil(h.length / 2)), h.slice(Math.ceil(h.length / 2))];
-    const pad = getComputedStyle(app), w = land ? Math.min(82, (innerWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - 196) / 8.7, innerHeight * .2) : wide ? Math.min(100, (Math.min(innerWidth, 1100) - 24) / 8.4) : Math.min(84, (innerWidth - 18) / 5.5), lap = wide ? .43 : .29;
+    const pad = getComputedStyle(app), w = land ? Math.min(82, (innerWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - 256) / 8.7, innerHeight * .2) : wide ? Math.min(100, (Math.min(innerWidth, 1100) - 24) / 8.4) : Math.min(84, (innerWidth - 18) / 5.5), lap = wide ? .43 : .29;
     const combs = p && !p.out && G.phase === 'play' ? M.combos(h) : [], tint = c => { const i = combs.findIndex(m => m.cards.includes(c)); if (i >= 0) return 'g' + i % 4; const q = pairs.findIndex(x => x.includes(c)); return q < 0 ? '' : 'q' + q; };
     const pairs = combs.length || p && !p.out && G.phase === 'play' ? M.almost(h.filter(c => !combs.some(m => m.cards.includes(c)))) : [], plus = c => G.phase === 'play' && !!p?.opened && G.table.some(m => M.attach(m, c).length);
     document.title = turn ? 'Tocca a te! Scala 40' : 'Dal Colorato, Scala 40';
@@ -243,8 +255,8 @@
       const pw = Math.max(58, Math.min(innerWidth >= 760 ? 110 : 90, innerHeight * .118));
       const heap = G.disc.slice(-7).map((c, i, L) => i === L.length - 1 ? card(c, '', messy(c)) : card(c, '', messy(c)).replace(/data-c="\d+"/, '')).join('');
       // telefono girato: avversari ai due lati, in mezzo mazzo, scarti e le mie carte calate
-      if (land) table = `<div class="game giro lati ${n < 2 ? 'uno' : ''}" style="--pw:80px"><div class="side">${others.filter((o, i) => i % 2 === 0).map(seat).join('')}</div><div class="mezzo"><div class="mid">${stock}${disc(heap || '<div class="slot"></div>')}${saying}</div>${my || loose ? `<div class="seat mio">${melds(my + loose)}</div>` : ''}${low}</div>${n > 1 ? `<div class="side">${others.filter((o, i) => i % 2).map(seat).join('')}</div>` : ''}${buttons}`;
-      else table = `<div class="game giro" style="--pw:${pw}px"><div class="table ${n > cols && cols < 3 ? 'fitti' : ''}" data-cols="${cols}" style="--cols:${cols}">${others.map(seat).join('')}${loose ? `<div class="seat tutti">${melds(loose)}</div>` : ''}${G.table.length ? '' : empty}</div>
+      if (land) table = `<div class="game giro lati" style="--pw:80px"><div class="side">${others.filter((o, i) => i % 2 === 0).map(seat).join('')}</div><div class="mezzo"><div class="mid">${stock}${disc(heap || '<div class="slot"></div>')}${saying}</div>${my || loose ? `<div class="seat mio">${melds(my + loose)}</div>` : ''}${low}</div><div class="side">${others.filter((o, i) => i % 2).map(seat).join('')}</div>${buttons}`;
+      else table = `<div class="game giro" style="--pw:${pw}px"><div class="table ${n > cols && cols < 3 ? 'fitti' : ''} ${n === 3 && cols === 2 ? 'tre' : n === 5 && cols === 3 ? 'cinque' : ''}" data-cols="${cols}" style="--cols:${cols}">${others.map(seat).join('')}${loose ? `<div class="seat tutti">${melds(loose)}</div>` : ''}${G.table.length ? '' : empty}</div>
 <div class="mid">${stock}${disc(heap || '<div class="slot"></div>')}${buttons}${saying}</div>${my ? `<div class="seat mio">${melds(my)}</div>` : ''}`;
     }
     app.innerHTML = table + `${land ? '' : low}
@@ -400,7 +412,8 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
     else if (d.pick) { close(); pick(+d.pick); }
     else if (d.g) { staged.splice(+d.g, 1); render(); }
     else if (d.set) { // si aggiorna sul posto: ridisegnare tutto farebbe saltare la pagina
-      pref[d.set] = +d.v; store('pref', pref);
+      pref[d.set === 'felt' || d.set === 'back' ? own(d.set) : d.set] = +d.v; store('pref', pref);
+      if (d.set === 'veste') { dress(); $('#defs').innerHTML = Carte.defs(pref.veste); const s = $('#sheet>div'), y = s.scrollTop; settings(); $('#sheet>div').scrollTop = y; if ($('.stock .back')) $('.stock .back').className = 'card back d' + deck(G.stock[G.stock.length - 1]); return; }
       document.querySelectorAll(`[data-set="${d.set}"]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v));
       if (d.set === 'felt') dress();
       if (d.set === 'back' && $('.stock .back')) $('.stock .back').className = 'card back d' + deck(G.stock[G.stock.length - 1]);

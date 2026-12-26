@@ -68,7 +68,8 @@ const BASE = process.env.BASE || 'http://localhost:8123/', BROKER = process.env.
     for (const q of ps) await q.waitForSelector(`.bolla[data-who="${mio}"]`); assert.equal(await ps[1].locator('.bolla').count(), 1); await foto(ps[1], 'reazione');
     await tap(ps[1], '[data-a=menu]'); await tap(ps[1], '[data-a=ranking]'); await foto(ps[1], 'classifica'); assert.equal(await ps[1].locator('#sheet tbody tr').count(), N);
     const chiuse = await ps[1].locator('#sheet tbody td:nth-child(3)').allTextContents(); assert(chiuse.reduce((a, x) => a + +x, 0) >= 2, 'classifica ' + chiuse); await tap(ps[1], '#sheet [data-a=close]');
-    await tap(ps[1], '[data-a=menu]'); await tap(ps[1], '[data-a=settings]'); await tap(ps[1], '[data-set=felt][data-v="1"]'); await tap(ps[1], '[data-set=back][data-v="4"]'); await foto(ps[1], 'impostazioni'); await tap(ps[1], '#sheet [data-a=close]'); await foto(ps[1], 'tavolo-blu');
+    await tap(ps[1], '[data-a=menu]'); await tap(ps[1], '[data-a=settings]'); for (const v of ['1', '2']) { await tap(ps[1], `[data-set=veste][data-v="${v}"]`); assert.equal(await ps[1].evaluate(() => document.documentElement.dataset.veste), v); await foto(ps[1], 'veste' + v); }
+    await tap(ps[1], '[data-set=felt][data-v="1"]'); await tap(ps[1], '[data-set=back][data-v="4"]'); await foto(ps[1], 'impostazioni'); await tap(ps[1], '#sheet [data-a=close]'); await foto(ps[1], 'tavolo-blu');
     console.log('avviso, reazioni, classifica e impostazioni ok');
     // chat, uscita e rientro
     await ps[0].waitForTimeout(400);
