@@ -3,7 +3,7 @@
    sul server (retain), cosi' chi entra dopo o ricarica lo ritrova. */
 function Rete(room, on) {
   const URLS = window.SCALA_BROKERS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
-  let key, base, links = [], ready = false, G = null, P = {}, hid = 0;
+  let key, base, links = [], ready = false, G = null, P = {}, C = {}, hid = 0;
   const newer = (a, b) => !b || (a.gid !== b.gid ? a.gid > b.gid : a.rev !== b.rev ? a.rev > b.rev : JSON.stringify(a) > JSON.stringify(b));
   const hash = async t => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
   async function seal(o) {
@@ -16,19 +16,23 @@ function Rete(room, on) {
   }
   let queue = Promise.resolve(); // spedizioni in ordine
   const send = (topic, o, only) => queue = queue.then(async () => { const m = await seal(o); (only ? [only] : links).forEach(l => { if (l.ok) l.c.publish(base + topic, m, { retain: true, qos: 1 }); }); });
+  // Chat: ogni giocatore tiene memorizzati i suoi ultimi messaggi
+  const goodChat = d => d && /^[a-z0-9]{1,20}$/.test(d.id) && Number.isFinite(d.t) && Array.isArray(d.msgs);
+  const cleanChat = d => ({ id: d.id, t: d.t, name: String(d.name).slice(0, 14), msgs: d.msgs.filter(m => m && Number.isFinite(m.t) && typeof m.x === 'string').slice(-30).map(m => ({ t: m.t, x: m.x.slice(0, 200) })) });
   const live = () => ready && links.some(l => l.ok);
   function open() {
     links.forEach(l => { l.dead = true; l.c.end(true); }); ready = false;
     links = URLS.map(url => {
       const l = { ok: false, g: null, p: {} };
       l.c = mqtt.connect(url, { clientId: 'dc' + Math.random().toString(36).slice(2, 14), clean: true, keepalive: 30, reconnectPeriod: 4000, connectTimeout: 10000 });
-      l.c.on('connect', () => l.c.subscribe([base + 'g', base + 'p/+'], { qos: 1 }, e => {
+      l.c.on('connect', () => l.c.subscribe([base + 'g', base + 'p/+', base + 'c/+'], { qos: 1 }, e => {
         if (e || l.dead) return;
-        l.ok = true; l.g = null; l.p = {};
+        l.ok = true; l.g = null; l.p = {}; l.m = {};
         setTimeout(() => { // stato memorizzato arrivato: aggiorna questo server se e' rimasto indietro
           if (l.dead || !l.ok) return;
           if (G && (!l.g || newer(G, l.g))) send('g', G, l);
           Object.values(P).forEach(p => { if (!(l.p[p.id] >= p.t)) send('p/' + p.id, p, l); });
+          Object.values(C).forEach(c => { if (!(l.m[c.id] >= c.t)) send('c/' + c.id, c, l); });
           ready = true; on.status();
         }, 1500);
       }));
@@ -41,6 +45,9 @@ function Rete(room, on) {
         else if (t === 'p/' + d.id && /^[a-z0-9]{1,20}$/.test(d.id) && Number.isFinite(d.t) && Number.isFinite(d.joined)) {
           l.p[d.id] = Math.max(l.p[d.id] || 0, d.t);
           if (d.t > (P[d.id]?.t || 0)) { P[d.id] = { id: d.id, t: d.t, joined: d.joined, gone: !!d.gone, name: String(d.name).slice(0, 14) }; on.players(); }
+        } else if (t === 'c/' + d.id && goodChat(d)) {
+          l.m[d.id] = Math.max(l.m[d.id] || 0, d.t);
+          if (d.t > (C[d.id]?.t || 0)) { C[d.id] = cleanChat(d); on.chat(); }
         }
       });
       return l;
@@ -56,6 +63,9 @@ function Rete(room, on) {
   return {
     live, players: () => Object.values(P).filter(p => !p.gone).sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1)),
     setPlayer(p) { p = { ...p, t: Math.max(Date.now(), (P[p.id]?.t || 0) + 1) }; P[p.id] = p; send('p/' + p.id, p); on.players(); },
+    chat: () => Object.values(C).flatMap(c => c.msgs.map(m => ({ ...m, id: c.id, name: c.name }))).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1)),
+    say(id, name, x) { const old = C[id], t = Math.max(Date.now(), (old?.t || 0) + 1); C[id] = cleanChat({ id, name, t, msgs: [...(old?.msgs || []), { t, x }] }); send('c/' + id, C[id]); on.chat(); },
+    chatData: () => C, seedChat(c) { for (const d of Object.values(c || {})) if (goodChat(d)) C[d.id] = cleanChat(d); },
     setGame(g) { G = g; send('g', g); }, seed(g) { if (g && newer(g, G)) G = g; }
   };
 }

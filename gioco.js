@@ -21,8 +21,13 @@
     const j = M.isJ(c), r = j ? (m.t === 'seq' ? m.lo + i : m.r) : M.rank(c), s = j ? (m.t === 'seq' ? m.s : -1) : M.suit(c);
     return `<span class="mini ${red(c)} ${j ? 'j' : ''} ${track && G?.ev?.c === c ? 'new' : ''}" ${track ? `data-c="${c}"` : ''}>${j ? '★' + (s < 0 ? '' : '') : M.RANKS[r]}${j ? `<small style="display:block;font-size:14px;letter-spacing:-1px;margin-top:3px">${M.RANKS[r]}${s < 0 ? '' : ['♥', '♦', '♣', '♠'][s]}</small>` : `<svg><use href="#s${s}"/></svg>`}</span>`;
   }
+  const MANY = ['', 'assi', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove', 'dieci', 'fanti', 'donne', 're'];
+  const title = m => m.t === 'seq' ? 'Scala di ' + M.SUITS[m.s] : (m.cards.length > 3 ? 'Poker di ' : 'Tris di ') + MANY[m.r];
+  const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg>';
+  const flat = () => innerWidth > innerHeight && innerHeight <= 520; // telefono girato
+  const bend = (i, n, w, wide) => { const k = i - (n - 1) / 2, a = wide ? 1.7 : 2.6; return `--r:${(k * a).toFixed(2)}deg;--y:${(k * k * w * (wide ? .0085 : .016)).toFixed(1)}px`; }; // ventaglio
   const meldHTML = (m, track) => m.cards.map((c, i) => mini(c, m, i, track)).join('');
-  function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('s'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('s'), 2400); }
+  function toast(t, ms = 2400) { const e = $('#toast'); e.textContent = t; e.classList.add('s'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('s'), ms); }
 
   /* ---------- Stato ---------- */
   const mine = () => G && M.player(G, me.id), cur = () => G.players[G.turn], myTurn = () => G?.phase === 'play' && cur().id === me.id && !cur().bot;
@@ -43,9 +48,73 @@
     if (mine()?.opened) staged = [];
     const k = s.gid + '-' + s.rev, e = s.ev, p = e && M.player(s, e.p);
     if (old && seen !== k && p && p.id !== me.id) {
-      if (e.k === 'open') toast(p.name + ' apre con ' + e.v); else if (e.k === 'swap') toast(p.name + ' prende il jolly'); else if (e.k === 'take') toast(p.name + ' prende lo scarto');
+      if (e.k === 'swap') toast(p.name + ' prende il jolly'); else if (e.k === 'take') toast(p.name + ' prende lo scarto');
     }
-    seen = k; render(); drive();
+    if (old && seen !== k && p && old.gid === s.gid && old.round === s.round && (e.k === 'open' || e.k === 'meld')) flash(s.table.slice(old.table.length), p, e);
+    if (seen !== k && page === 'game') fx = e?.k === 'deal' && (!old || old.gid !== s.gid || old.round !== s.round) ? { deal: true } : old ? { e, other: p && p.id !== me.id } : null;
+    if (old && seen !== k && e?.k === 'close' && s.gain && p) party(p);
+    seen = k; if (ROOM) remember(); render(); drive();
+  }
+  /* ---------- Animazioni ---------- */
+  const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let fx = null;
+  function fly(html, a, b, wa, wb, delay = 0, ms = 460) { // una carta che vola sopra al tavolo, dal centro di a al centro di b
+    if (!a || !b) return;
+    const d = document.createElement('div'); d.className = 'fly'; d.style.setProperty('--w', wb + 'px'); d.innerHTML = html; $('#volo').append(d);
+    const at = (r, w, turn) => `translate(${r.x + r.width / 2 - wb / 2}px,${r.y + r.height / 2 - wb * .7}px) rotate(${turn}deg) scale(${w / wb})`;
+    d.animate([{ transform: at(a, wa, -8), opacity: 1 }, { transform: at(b, wb, 0), opacity: 1 }], { duration: ms, delay, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'backwards' }).onfinish = () => d.remove();
+  }
+  const hide = (e, ms) => e.animate([{ opacity: 0 }, { opacity: 0 }], { duration: ms });
+  function animate(old, from, was) {
+    const f = fx; fx = null; if (calm()) return;
+    const rect = s => $(s)?.getBoundingClientRect(), stock = rect('.stock'), back = `<div class="card back d${G.stock[G.stock.length - 1] > 53 ? 1 : 0}"></div>`;
+    if (f?.deal) { // distribuzione: una carta a testa, a giro
+      const cards = [...document.querySelectorAll('.hc')];
+      cards.forEach((e, i) => { const r = e.getBoundingClientRect(); fly(back, stock, r, 50, e.clientWidth || r.width, i * 85, 380); hide(e, i * 85 + 360); });
+      [...document.querySelectorAll('.opp:not(.out)')].forEach((o, k) => { for (let i = 0; i < 13; i += 2) fly(back, stock, o.getBoundingClientRect(), 50, 24, i * 85 + 20 + k * 14, 380); });
+      return;
+    }
+    if (!was) return;
+    const k = f?.e?.k, chip = f?.other ? from.p : null;
+    if (chip && k === 'draw') fly(back, from.stock, chip, 60, 24, 0, 520);
+    if (chip && k === 'take') fly(card(f.e.c), from.disc, chip, 60, 24, 0, 560);
+    document.querySelectorAll('.game [data-c]').forEach(e => {
+      const n = e.getBoundingClientRect(), mineCard = e.classList.contains('hc'), o = old.get(e.dataset.c) || (mineCard ? from.stock : null);
+      if (!o) { if (chip && +e.dataset.c === f.e.c) { fly(card(f.e.c), chip, n, 24, n.width, 0, 520); hide(e, 500); } return; }
+      if (Math.abs(o.x - n.x) + Math.abs(o.y - n.y) < 3) return;
+      const end = getComputedStyle(e).transform, z = mineCard && Math.hypot(o.x - n.x, o.y - n.y) < 60 ? 'auto' : 5; // la carta che si solleva non copre la vicina
+      e.animate([{ transform: `translate(${o.x + o.width / 2 - n.x - n.width / 2}px,${o.y + o.height / 2 - n.y - n.height / 2}px) scale(${o.width / n.width})`, zIndex: z }, { transform: end === 'none' ? 'none' : end, zIndex: z }], { duration: old.has(e.dataset.c) ? 300 : 460, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    });
+  }
+  function party(p) { // festa per chi chiude la mano
+    const f = $('#flash'), mineWin = p.id === me.id, over = G.phase === 'over' && G.winner === p.id;
+    clearTimeout(flash.t); f.innerHTML = `<div class="big">${mineWin ? 'Hai chiuso!' : esc(p.name) + ' ha chiuso!'}</div><div class="who1">${over ? mineWin ? 'E hai vinto la partita' : 'E vince la partita' : 'Mano ' + G.round}</div>`;
+    f.classList.add('s', 'fest'); flash.t = setTimeout(() => { f.classList.remove('s', 'fest'); f.innerHTML = ''; }, 2300);
+    if (calm()) return;
+    for (let i = 0; i < (mineWin ? 90 : 45); i++) {
+      const d = document.createElement('div'), z = 14 + Math.random() * 20, x = Math.random() * innerWidth, turn = Math.random() * 900 - 450;
+      d.className = 'fly conf'; d.style.cssText = `width:${z}px;height:${z}px;color:${['#ff5a5f', '#f2bd4b', '#54d69b', '#6ea8ff', '#fff'][i % 5]}`; d.innerHTML = `<svg viewBox="0 0 100 100"><path d="${Carte.PIP[i % 4]}" fill="currentColor"/></svg>`; $('#volo').append(d);
+      d.animate([{ transform: `translate(${x}px,-40px) rotate(0)` }, { transform: `translate(${x + Math.random() * 160 - 80}px,${innerHeight + 40}px) rotate(${turn}deg)` }], { duration: 1500 + Math.random() * 1500, delay: Math.random() * 700, easing: 'cubic-bezier(.3,.1,.7,1)', fill: 'backwards' }).onfinish = () => d.remove();
+    }
+  }
+  // Combinazione appena calata: per un attimo si vede in grande
+  function flash(ms, p, e) {
+    if (!ms.length || page !== 'game') return;
+    const f = $('#flash'), n = Math.max(...ms.map(m => m.cards.length)), room = Math.min(innerWidth - 40, 620), tall = flat() ? innerHeight * .5 - 34 : innerHeight * .5 / ms.length - 34;
+    const w = Math.max(36, Math.min(flat() ? 78 : 104, room / (1 + (n - 1) * .62), tall / 1.4));
+    f.innerHTML = `<div class="who1">${p.id === me.id ? 'Hai' : esc(p.name) + ' ha'} ${e.k === 'open' ? 'aperto con ' + e.v + ' punti' : 'calato'}</div>` + ms.map((m, k) => `<div class="fm" style="--w:${w}px"><b>${title(m)}</b><div>${m.cards.map((c, i) => `<svg class="card" style="animation-delay:${k * 160 + i * 70}ms"><use href="#k${c % 54}"/></svg>`).join('')}</div></div>`).join('');
+    f.classList.remove('s', 'fest'); void f.offsetWidth; f.classList.add('s');
+    clearTimeout(flash.t); flash.t = setTimeout(() => { f.classList.remove('s'); f.innerHTML = ''; }, 1700 + ms.length * 250);
+  }
+  // Ultima partita a distanza, per ritrovarla nella schermata iniziale
+  function remember() {
+    const here = net?.players().some(p => p.id === me.id);
+    if (here || G && G.phase !== 'over' && mine()) store('ultima', { room: ROOM, t: Date.now() });
+  }
+  function ongoing() {
+    const u = store('ultima'); if (!u || !/^[A-Z0-9]{1,12}$/.test(u.room) || Date.now() - u.t > 7 * 864e5) return null;
+    const g = store('stanza-' + u.room), on = g && M.valid(g) && g.phase !== 'over' && M.player(g, me.id);
+    return { room: u.room, text: on ? 'Mano ' + g.round + ' con ' + g.players.filter(p => p.id !== me.id).map(p => p.name).join(', ') : 'Codice ' + u.room + ', sala d\'attesa' };
   }
   function play(a) { try { const s = M.act(G, me.id, a); return commit(s); } catch (e) { toast(e.message); return false; } }
   // Chi muove i giocatori guidati dal computer: in solitario io, a distanza il primo giocatore presente dopo di loro
@@ -59,7 +128,7 @@
       if (!G || G.phase !== 'play' || !cur().bot) return;
       if (net && !net.live()) return drive();
       const id = cur().id; commit(M.act(G, id, M.bot(G, id)));
-    }, window.SCALA_PASSO ?? (G.drawn ? 850 : 1000));
+    }, window.SCALA_PASSO ?? (G.ev?.k === 'deal' ? 1900 : G.ev?.k === 'open' || G.ev?.k === 'meld' ? 2100 : G.drawn ? 850 : 1000));
   }
   function sorted(h, how) {
     const v = c => M.isJ(c) ? 99 : M.rank(c) === 1 ? 14 : M.rank(c), s = c => M.isJ(c) ? 9 : [0, 2, 1, 3][M.suit(c)];
@@ -71,28 +140,25 @@
     if (drag) { late = true; return; }
     if (!G || page === 'home') return lobby();
     const old = new Map([...document.querySelectorAll('.game [data-c]')].map(e => [e.dataset.c, e.getBoundingClientRect()])), was = !!$('.game');
-    const from = { stock: $('.stock')?.getBoundingClientRect(), p: $(`[data-p="${G.ev?.p}"]`)?.getBoundingClientRect() };
+    const from = { stock: $('.stock')?.getBoundingClientRect(), disc: $('.disc')?.getBoundingClientRect(), p: $(`[data-p="${G.ev?.p}"]`)?.getBoundingClientRect() };
     const scroll = $('.table')?.scrollTop, p = mine(), turn = myTurn(), h = order.filter(c => !inStage().includes(c)), top = G.disc[G.disc.length - 1], under = G.disc[G.disc.length - 2];
     const one = sel.length === 1 ? sel[0] : null, can = turn && !!G.drawn;
     const others = G.players.slice(G.players.indexOf(p) + 1).concat(G.players.slice(0, Math.max(0, G.players.indexOf(p))));
-    const wide = innerWidth >= 760, rows = wide || h.length < 7 ? [h] : [h.slice(0, Math.ceil(h.length / 2)), h.slice(Math.ceil(h.length / 2))];
-    const w = wide ? Math.min(100, (Math.min(innerWidth, 1100) - 24) / 8.4) : Math.min(84, (innerWidth - 18) / 5.25), lap = wide ? .43 : .29;
+    const land = flat(), good = can ? M.options(sel)[0] : null, wide = innerWidth >= 760 || land, rows = wide || h.length < 7 ? [h] : [h.slice(0, Math.ceil(h.length / 2)), h.slice(Math.ceil(h.length / 2))];
+    const w = land ? Math.min(82, (innerWidth - 24) / 8.8) : wide ? Math.min(100, (Math.min(innerWidth, 1100) - 24) / 8.4) : Math.min(84, (innerWidth - 18) / 5.5), lap = wide ? .43 : .29;
     const sum = staged.reduce((t, g) => t + M.value(M.options(g.cards)[g.i]), 0);
-    app.innerHTML = `<div class="game"><div class="top"><div class="opps">${others.map(o => `<div class="opp ${o === cur() && G.phase === 'play' ? 'now' : ''} ${o.out ? 'out' : ''}" data-p="${esc(o.id)}"><b>${esc(o.name)}</b><span title="Carte in mano e punti">${o.out ? 'eliminato' : `<i></i>${G.hands[o.id].length} · ${o.score} pt${o.opened ? '<em class="ap" title="Ha aperto"></em>' : ''}`}</span></div>`).join('')}</div><button data-a="menu" aria-label="Menu">☰</button></div>
+    app.innerHTML = `<div class="game"><div class="top"><div class="opps">${others.map(o => `<div class="opp ${o === cur() && G.phase === 'play' ? 'now' : ''} ${o.out ? 'out' : ''}" data-p="${esc(o.id)}"><b>${esc(o.name)}</b><span title="Carte in mano e punti">${o.out ? 'eliminato' : `<i></i>${G.hands[o.id].length} · ${o.score} pt${o.opened ? '<em class="ap" title="Ha aperto"></em>' : ''}`}</span></div>`).join('')}</div>${net ? `<button data-a="chat" aria-label="Chat">${ICON}${badge()}</button>` : ''}<button data-a="menu" aria-label="Menu">☰</button></div>
 <div class="table">${G.table.length ? G.table.map((m, i) => `<div role="button" tabindex="0" class="meld ${can && p?.opened && one !== null && M.attach(m, one).length ? 'ok' : ''}" data-m="${i}">${meldHTML(m, true)}</div>`).join('') : '<div class="empty">Il tavolo è vuoto. Per aprire servono combinazioni da almeno 40 punti.</div>'}</div>
 <div class="mid"><button class="pile stock ${turn && !G.drawn ? 'hot' : ''}" data-a="draw" aria-label="Pesca dal mazzo"><div class="card back d${G.stock[G.stock.length - 1] > 53 ? 1 : 0}"></div><span class="n">${G.stock.length}</span></button>
 <button class="pile disc ${turn && !G.drawn && p.opened || can && one !== null ? 'hot' : ''}" data-a="disc" aria-label="Scarti${top === undefined ? '' : ': ' + label(top)}">${under === undefined ? '' : `<div style="position:absolute;inset:0;transform:rotate(-7deg)">${card(under).replace(/data-c="\d+"/, '')}</div>`}${top === undefined ? '<div class="slot"></div>' : card(top, '', 'style="position:relative"')}</button>
-<div class="say">${say(p, turn)}</div></div>
+<div class="say">${good ? `<b class="yes">${title(good)}</b>${M.value(good)} punti: tocca Cala` : say(p, turn)}</div></div>
 ${staged.length ? `<div class="stage"><div class="sum">Apertura<br>${sum} di 40</div>${staged.map((g, i) => `<button class="meld" data-g="${i}" aria-label="Rimetti in mano">${meldHTML(M.options(g.cards)[g.i], false)}</button>`).join('')}<button class="gold" data-a="open" ${sum < 40 ? 'disabled' : ''}>Apri</button></div>` : ''}
-<div class="hand" style="--w:${w}px;--lap:${lap}">${rows.map(r => `<div class="hrow">${r.map(c => card(c, `hc ${sel.includes(c) ? 'sel' : ''} ${c === fresh || c === G.must ? 'new' : ''}`, `role="button" tabindex="0" aria-label="${label(c)}"`)).join('')}</div>`).join('')}</div>
+<div class="hand" style="--w:${w}px;--lap:${lap}">${rows.map(r => `<div class="hrow">${r.map((c, i) => card(c, `hc ${sel.includes(c) ? 'sel' + (good ? ' yes' : '') : ''} ${c === fresh || c === G.must ? 'new' : ''}`, `role="button" tabindex="0" aria-label="${label(c)}" style="${bend(i, r.length, w, wide)}"`)).join('')}</div>`).join('')}</div>
 <div class="acts">${p && !p.out && G.phase === 'play' ? `<button data-a="sort">${pref.sort === 'rank' ? 'Per seme' : 'Per valore'}</button>${G.snap && can && G.ev.k !== 'draw' && G.ev.k !== 'undo' || turn && G.must !== null ? '<button data-a="undo">Annulla</button>' : ''}<button data-a="meld" class="${can && M.options(sel).length ? 'main' : ''}" ${can && M.options(sel).length ? '' : 'disabled'}>Cala</button><button data-a="discard" class="${can && one !== null ? 'main' : ''}" ${can && one !== null ? '' : 'disabled'}>Scarta</button>` : ''}${G.phase !== 'play' ? '<button class="main" data-a="scores">Punteggi</button>' : ''}</div></div>`;
     if (scroll) $('.table').scrollTop = scroll;
-    if (was && !matchMedia('(prefers-reduced-motion:reduce)').matches) document.querySelectorAll('.game [data-c]').forEach(e => {
-      const n = e.getBoundingClientRect(), o = old.get(e.dataset.c) || (e.classList.contains('hc') ? from.stock : from.p);
-      if (!o || Math.abs(o.x - n.x) + Math.abs(o.y - n.y) < 3) return;
-      const end = getComputedStyle(e).transform; e.animate([{ transform: `translate(${o.x + o.width / 2 - n.x - n.width / 2}px,${o.y + o.height / 2 - n.y - n.height / 2}px) scale(${o.width / n.width})`, zIndex: 5 }, { transform: end === 'none' ? 'none' : end, zIndex: 5 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    });
-    if (G.phase !== 'play' && sheet !== 'fine' + G.gid + G.round) { const k = sheet = 'fine' + G.gid + G.round; setTimeout(() => { if (sheet === k) scores(); }, window.SCALA_PASSO ?? 900); }
+    animate(old, from, was);
+    if (scroll === undefined && land) $('.table').scrollTop = 1e5;
+    if (G.phase !== 'play' && sheet !== 'fine' + G.gid + G.round) { const k = sheet = 'fine' + G.gid + G.round; setTimeout(() => { if (sheet !== k) return; if ($('#sheet').dataset.k === 'chat') after = true; else scores(); }, window.SCALA_PASSO ?? 2300); }
     if (G.phase === 'play' && $('#sheet').dataset.k === 'scores') close();
   }
   function say(p, turn) {
@@ -106,30 +172,49 @@ ${staged.length ? `<div class="stage"><div class="sum">Apertura<br>${sum} di 40<
   }
   function lobby() {
     page = 'home';
-    const saved = G && G.phase !== 'over' && !ROOM, live = net?.live(), P = net?.players() || [], joined = P.some(p => p.id === me.id), seg = (k, list) => `<div class="seg">${list.map(([v, t]) => `<button data-set="${k}" data-v="${v}" aria-pressed="${pref[k] === v}">${t}</button>`).join('')}</div>`;
+    const saved = G && G.phase !== 'over' && !ROOM, back = ROOM ? null : ongoing(), live = net?.live(), P = net?.players() || [], joined = P.some(p => p.id === me.id), seg = (k, list) => `<div class="seg">${list.map(([v, t]) => `<button data-set="${k}" data-v="${v}" aria-pressed="${pref[k] === v}">${t}</button>`).join('')}</div>`;
     const typed = $('#name')?.value ?? me.name, focus = document.activeElement?.id, code = $('#code')?.value || '';
     const limit = `<div><div class="lab">Si gioca</div>${seg('limit', [[0, 'Mano secca'], [101, 'A 101'], [201, 'A 201']])}</div>`, name = `<div><label class="lab" for="name">Il tuo nome</label><input id="name" maxlength="14" autocomplete="off" placeholder="Scrivi il tuo nome" value="${esc(typed)}"></div>`;
     app.innerHTML = `<div class="home"><div><div class="fan">${[39, 12, 52, 34, 10].map((c, i) => card(c, '', `style="transform:rotate(${(i - 2) * 15}deg)"`)).join('')}</div><h1>Dal Colorato</h1><p class="sub">Scala 40</p>` + (ROOM ? `
 <div class="box"><div class="row"><div><div class="lab">Codice della partita</div><div class="code">${ROOM}</div></div><button class="fit main" data-a="invite">Invita</button></div>
 ${live ? '' : '<p class="note">Mi collego…</p>'}${P.length ? `<div class="who">${P.map(p => `<span>${esc(p.name)}${p.id === me.id ? ' (tu)' : ''}</span>`).join('')}</div>` : live ? '<p class="note">Non è ancora entrato nessuno.</p>' : ''}
 ${G && G.phase !== 'over' && mine() ? '<button class="gold" data-a="resume">Torna al tavolo</button>' : joined ? limit + `<button class="gold" data-a="start" ${live && P.length > 1 && P.length < 7 ? '' : 'disabled'}>${P.length > 6 ? 'Al massimo 6 giocatori' : P.length > 1 ? 'Dai le carte' : 'Aspetta almeno un altro giocatore'}</button><button data-a="leave">Esci dalla partita</button>` : name + `<button class="gold" data-a="join" ${live ? '' : 'disabled'}>Entra</button>`}
-${G && G.phase !== 'over' && !mine() ? '<p class="note">C\'è già una partita in corso: entrerai alla prossima.</p>' : ''}</div><button data-a="alone">Gioca contro il computer</button>` : `
-<div class="box">${saved ? '<button class="gold" data-a="resume">Continua la partita</button>' : ''}<h2>Contro il computer</h2>${name}<div><div class="lab">Avversari</div>${seg('n', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']])}</div>${limit}<button class="${saved ? 'main' : 'gold'}" data-a="solo">${saved ? 'Nuova partita' : 'Gioca'}</button></div>
+${G && G.phase !== 'over' && !mine() ? '<p class="note">C\'è già una partita in corso: entrerai alla prossima.</p>' : ''}</div><button data-a="chat">Chat${badge()}</button><button data-a="alone">Gioca contro il computer</button>` : `
+${back ? `<div class="box on"><h2>Partita in corso</h2><p class="note">Con gli amici. ${esc(back.text)}</p><div class="row"><button class="gold" data-a="rejoin">Rientra</button><button class="fit" data-a="forget">Togli</button></div></div>` : ''}${saved ? `<div class="box on"><h2>Partita in corso</h2><p class="note">Contro il computer. Mano ${G.round}, ${G.players.length - 1} ${G.players.length > 2 ? 'avversari' : 'avversario'}</p><button class="gold" data-a="resume">Rientra</button></div>` : ''}
+<div class="box"><h2>Contro il computer</h2>${name}<div><div class="lab">Avversari</div>${seg('n', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']])}</div>${limit}<button class="${saved ? 'main' : 'gold'}" data-a="solo">${saved ? 'Nuova partita' : 'Gioca'}</button></div>
 ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="create">Crea una partita</button><div class="row"><input id="code" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Hai un codice?" aria-label="Codice della partita" value="${esc(code)}"><button class="fit" data-a="enter">Vai</button></div></div>` : '<p class="note" style="text-align:center">Per giocare da più telefoni il gioco va prima messo online.</p>'}`) + `<div class="row"><button data-a="rules">Regole</button>${ask ? '<button data-a="install">Installa</button>' : ''}</div></div></div>`;
     if (focus && ['name', 'code'].includes(focus)) { const e = $('#' + focus); e?.focus(); e?.setSelectionRange(99, 99); }
   }
 
   /* ---------- Finestre ---------- */
   function show(html, k = '') { const s = $('#sheet'); s.innerHTML = `<div role="dialog" aria-modal="true">${html}</div>`; s.dataset.k = k; s.hidden = false; }
-  function close() { $('#sheet').hidden = true; $('#sheet').innerHTML = ''; $('#sheet').dataset.k = ''; }
-  let pick = null;
+  function close() { $('#sheet').hidden = true; $('#sheet').innerHTML = ''; $('#sheet').dataset.k = ''; if (after) { after = false; if (G && G.phase !== 'play' && page === 'game') scores(); } }
+  let after = false, pick = null;
+  /* Chat tra i giocatori della stessa partita */
+  let read = store('letti-' + ROOM) || {}, told = null;
+  const unread = () => (net?.chat() || []).filter(m => m.id !== me.id && m.t > (read[m.id] || 0));
+  const badge = () => { const n = unread().length; return n ? `<em class="bad">${n}</em>` : ''; };
+  const lines = () => net.chat().map(m => `<div class="msg ${m.id === me.id ? 'my' : ''}">${m.id === me.id ? '' : `<b>${esc(m.name)}</b>`}<span>${esc(m.x)}</span><time>${new Date(m.t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</time></div>`).join('') || '<p class="none">Ancora nessun messaggio.</p>';
+  function seenAll() { for (const m of net.chat()) read[m.id] = Math.max(read[m.id] || 0, m.t); store('letti-' + ROOM, read); }
+  function openChat() {
+    seenAll(); render();
+    show(`<div class="ctop"><h2>Chat</h2><button data-a="close">Chiudi</button></div><div class="msgs" aria-live="polite">${lines()}</div><div class="row"><input id="msg" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="Scrivi un messaggio" aria-label="Messaggio"><button class="fit main" data-a="send">Invia</button></div>`, 'chat');
+    $('.msgs').scrollTop = 1e6; if (matchMedia('(hover:hover)').matches) $('#msg').focus();
+  }
+  function onChat() {
+    store('chat-' + ROOM, net.chatData());
+    if ($('#sheet').dataset.k === 'chat') { seenAll(); $('.msgs').innerHTML = lines(); $('.msgs').scrollTop = 1e6; return; }
+    const u = unread(), last = u[u.length - 1];
+    if (last && last.t !== told && Date.now() - last.t < 60000) { told = last.t; toast(last.name + ': ' + last.x, 4000); }
+    render();
+  }
   function choose(title, list, cb) { // letture diverse della stessa giocata
     pick = cb; show(`<h2>${title}</h2>${list.map((o, i) => `<div>${o.t ? `<p style="margin-bottom:6px">${o.t}</p>` : ''}<button class="meld" style="width:100%" data-pick="${i}">${meldHTML(o.m, false)}</button></div>`).join('')}<button data-a="close">Lascia stare</button>`, 'choose');
   }
   function scores() {
     const over = G.phase === 'over', win = over && M.player(G, G.winner), c = M.player(G, G.closer);
     const L = [...G.players].sort((a, b) => a.out - b.out || a.score - b.score);
-    show(`<h2>${over ? win.id === me.id ? 'Hai vinto la partita!' : 'Vince ' + esc(win.name) : c ? c.id === me.id ? 'Hai chiuso tu!' : 'Ha chiuso ' + esc(c.name) : 'Carte finite: mano nulla'}</h2><div class="score">${L.map(p => `<div><b>${esc(p.name)}${p.id === me.id ? ' (tu)' : ''}</b><span>${G.gain[p.id] === undefined ? '' : '+' + G.gain[p.id]}</span><strong class="${p.out ? 'out' : ''}">${p.score}</strong>${p.out ? '<span class="out" style="grid-column:1/-1;font-size:14px">Eliminato</span>' : ''}${G.hands[p.id].length ? `<div class="left">${sorted(G.hands[p.id], 'suit').map(x => M.isJ(x) ? '<span>★ Jolly</span>' : `<span class="${red(x)}">${M.RANKS[M.rank(x)]}<svg><use href="#s${M.suit(x)}"/></svg></span>`).join('')}</div>` : ''}</div>`).join('')}</div>${over ? '<button class="main" data-a="again">Nuova partita</button>' : '<button class="main" data-a="next">Prossima mano</button>'}<button data-a="close">Guarda il tavolo</button>`, 'scores');
+    show(`<h2>${over ? win.id === me.id ? 'Hai vinto la partita!' : 'Vince ' + esc(win.name) : c ? c.id === me.id ? 'Hai chiuso tu!' : 'Ha chiuso ' + esc(c.name) : 'Carte finite: mano nulla'}</h2><div class="score">${L.map(p => `<div><b>${esc(p.name)}${p.id === me.id && p.name !== 'Tu' ? ' (tu)' : ''}</b><span>${G.gain[p.id] === undefined ? '' : '+' + G.gain[p.id]}</span><strong class="${p.out ? 'out' : ''}">${p.score}</strong>${p.out ? '<span class="out" style="grid-column:1/-1;font-size:14px">Eliminato</span>' : ''}${G.hands[p.id].length ? `<div class="left">${sorted(G.hands[p.id], 'suit').map(x => M.isJ(x) ? '<span>★ Jolly</span>' : `<span class="${red(x)}">${M.RANKS[M.rank(x)]}<svg><use href="#s${M.suit(x)}"/></svg></span>`).join('')}</div>` : ''}</div>`).join('')}</div>${over ? '<button class="main" data-a="again">Nuova partita</button>' : '<button class="main" data-a="next">Prossima mano</button>'}<button data-a="close">Guarda il tavolo</button>`, 'scores');
   }
   const RULES = `<h2>Come si gioca</h2><p>Due mazzi con 4 jolly, 13 carte a testa. Vince la mano chi resta senza carte.</p>
 <h3>Il turno</h3><p>Peschi una carta, cali se vuoi, poi ne scarti una. Tocca le carte per sceglierle; puoi anche trascinarle per ordinarle, scartarle o attaccarle.</p>
@@ -174,6 +259,10 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
     restart: () => show('<h2>Chiudere la partita?</h2><p>I punteggi vanno persi per tutti e si torna alla sala d\'attesa.</p><button class="main" data-a="kill">Chiudi la partita</button><button data-a="close">Annulla</button>'),
     kill: () => { const s = JSON.parse(JSON.stringify(G)); s.rev++; s.phase = 'over'; s.winner = [...s.players].sort((a, b) => a.out - b.out || a.score - b.score)[0].id; s.closer = null; s.gain = null; s.snap = null; if (commit(s)) { close(); page = 'home'; render(); } },
     home: () => { close(); page = 'home'; clearTimeout(timer); if (ROOM) drive(); render(); },
+    chat: openChat,
+    send: () => { const i = $('#msg'), x = i.value.trim(); if (!x) return; if (!net.live()) return toast('Aspetta il collegamento'); const name = mine()?.name || me.name; if (!name) return toast('Prima entra con il tuo nome'); i.value = ''; net.say(me.id, name, x); i.focus(); },
+    rejoin: () => { const u = ongoing(); if (u) location.hash = u.room; },
+    forget: () => { store('ultima', null); render(); },
     close, rules: () => show(RULES), scores,
     resume: () => { page = 'game'; sheet = ''; render(); drive(); },
     solo: () => { named(); solo(); },
@@ -183,7 +272,7 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
     enter: () => { const c = $('#code').value.trim(); if (c) location.hash = c; },
     alone: () => { location.hash = ''; },
     join: () => { const n = named(); if (!n) return toast('Scrivi il tuo nome'); if (net.players().some(p => p.id !== me.id && p.name.toLowerCase() === n.toLowerCase())) return toast('Nome già usato'); net.setPlayer({ id: me.id, name: n, joined: Date.now() }); },
-    leave: () => net.setPlayer({ id: me.id, name: me.name, joined: 0, gone: true }),
+    leave: () => { store('ultima', null); net.setPlayer({ id: me.id, name: me.name, joined: 0, gone: true }); },
     start: () => begin(net.players().map(p => ({ id: p.id, name: p.name }))),
     invite: async () => { const url = location.href; if (navigator.share) { try { await navigator.share({ title: 'Scala 40', text: 'Giochiamo a Scala 40! Apri il link e scrivi il tuo nome:', url }); } catch (e) { } return; } try { await navigator.clipboard.writeText(url); toast('Link copiato'); } catch (e) { show(`<h2>Copia il link</h2><p style="overflow-wrap:anywhere">${esc(url)}</p><button data-a="close">Chiudi</button>`); } },
     install: () => { ask?.prompt(); ask = null; render(); },
@@ -209,7 +298,7 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
     else if (d.m && $('.game')?.contains(t)) { if (sel.length) doAttach(+d.m, sel); else if (myTurn() && G.drawn) toast('Scegli prima una carta dalla mano'); }
   });
   const toggle = c => { sel = sel.includes(c) ? sel.filter(x => x !== c) : [...sel, c]; render(); };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key !== 'Enter' && e.key !== ' ') return; const t = e.target; if (t.id === 'name') return $('[data-a=join],[data-a=solo]')?.click(); if (t.id === 'code') return A.enter(); if (t.classList?.contains('hc')) { e.preventDefault(); toggle(+t.dataset.c); } else if (t.dataset?.m) t.click(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key !== 'Enter' && e.key !== ' ') return; const t = e.target; if (t.id === 'name') return e.key === 'Enter' ? $('[data-a=join],[data-a=solo]')?.click() : undefined; if (t.id === 'code') return e.key === 'Enter' ? A.enter() : undefined; if (t.id === 'msg') return e.key === 'Enter' ? A.send() : undefined; if (t.classList?.contains('hc')) { e.preventDefault(); toggle(+t.dataset.c); } else if (t.dataset?.m) t.click(); });
   app.addEventListener('pointerdown', e => { const t = e.target.closest('.hc'); if (!t || drag || e.button) return; drag = { t, id: e.pointerId, c: +t.dataset.c, x: e.clientX, y: e.clientY, on: false }; t.setPointerCapture(e.pointerId); });
   app.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
@@ -225,7 +314,7 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
     else if (m) doAttach(+m.dataset.m, [d.c]);
     else if (e.clientY > h.top - 20) { // nuova posizione nella mano
       const near = [...document.querySelectorAll('.hc')].filter(x => x !== d.t).map(x => { const r = x.getBoundingClientRect(); return { c: +x.dataset.c, x: r.left, dy: Math.abs(e.clientY - (r.top + r.height * .3)) }; });
-      const row = Math.min(...near.map(n => n.dy)), line = near.filter(n => n.dy < row + 5), step = innerWidth < 760 ? .35 : .28, w = d.t.clientWidth || 70;
+      const row = Math.min(...near.map(n => n.dy)), line = near.filter(n => n.dy < row + 5), step = innerWidth < 760 && !flat() ? .35 : .28, w = d.t.clientWidth || 70;
       const nx = line.find(n => e.clientX < n.x + w * step), last = line[line.length - 1];
       if (last) { order = order.filter(c => c !== d.c); order.splice(nx ? order.indexOf(nx.c) : order.indexOf(last.c) + 1, 0, d.c); }
     }
@@ -238,10 +327,11 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
 
   /* ---------- Avvio ---------- */
   const saved = store(ROOM ? 'stanza-' + ROOM : 'solo');
-  if (saved && M.valid(saved)) { setG(saved); if (saved.phase !== 'over') page = 'game'; }
+  if (saved && M.valid(saved)) { setG(saved); if (saved.phase !== 'over' && ROOM) { page = 'game'; } }
   if (ROOM) {
-    net = Rete(ROOM, { status: () => { render(); drive(); }, players: render, game: g => { const nuova = !G || g.gid !== G.gid; if (nuova && M.player(g, me.id)) page = 'game'; if (g.phase === 'over' && !g.gain) page = 'home'; setG(g); } });
+    net = Rete(ROOM, { status: () => { render(); drive(); }, players: () => { remember(); render(); }, chat: onChat, game: g => { const nuova = !G || g.gid !== G.gid; if (nuova && M.player(g, me.id)) page = 'game'; if (g.phase === 'over' && !g.gain) page = 'home'; setG(g); } });
     if (G) net.seed(G);
+    net.seedChat(store('chat-' + ROOM));
   }
   render(); drive();
   window.addEventListener('scala-stato', () => { window.SCALA = { G, me, order }; }); // per le prove automatiche

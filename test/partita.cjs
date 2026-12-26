@@ -12,7 +12,8 @@ const BASE = process.env.BASE || 'http://localhost:8123/', BROKER = process.env.
   const foto = (p, n) => FOTO && p.screenshot({ path: `${FOTO}/${n}.png` });
   const shot = new Set(), once = async (p, n) => { if (!shot.has(n)) { shot.add(n); await foto(p, n); } };
   const tap = (p, s) => p.locator(s).first().click({ timeout: 5000 });
-  const tapCard = (p, c) => p.locator(`.hc[data-c="${c}"]`).click({ position: { x: 9, y: 12 }, timeout: 5000 });
+  const punto = (p, c) => p.locator(`.hc[data-c="${c}"]`).evaluate(e => { const r = e.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(e).transform), x = -e.clientWidth / 2 + 10, y = -e.clientWidth * .7 + 14; return { x: r.x + r.width / 2 + m.a * x + m.c * y, y: r.y + r.height / 2 + m.b * x + m.d * y }; }); // angolo col numero, anche a carta inclinata
+  const tapCard = async (p, c) => { const q = await punto(p, c); await p.mouse.click(q.x, q.y); };
   async function turn(p) { // una mossa, scelta dal motore ma eseguita con i tocchi
     const a = await p.evaluate(() => { dispatchEvent(new Event('scala-stato')); const { G, me } = SCALA; return Motore.bot(G, me.id); }), before = (await state(p)).G.rev;
     if (a.k === 'draw') { await once(p, 'pesca'); await tap(p, '.stock'); } else if (a.k === 'take') await tap(p, '.disc');
@@ -43,7 +44,7 @@ const BASE = process.env.BASE || 'http://localhost:8123/', BROKER = process.env.
   }
   try {
     const p = await phone(); await foto(p, 'inizio'); await p.fill('#name', 'Luca'); await tap(p, '[data-set=n][data-v="3"]'); await tap(p, '[data-a=solo]');
-    const r = await playAll([p], 99); console.log('contro il computer: partita finita in', r.done, 'mani, vince', r.G.players.find(x => x.id === r.G.winner).name); await foto(p, 'vittoria');
+    if (!process.env.REMOTO) { const r = await playAll([p], 99); console.log('contro il computer: partita finita in', r.done, 'mani, vince', r.G.players.find(x => x.id === r.G.winner).name); await foto(p, 'vittoria'); }
     if (process.env.SOLO) return;
     const room = 'PROVA' + Math.floor(Math.random() * 1e6), names = ['Luca', 'Marta', 'Piero', 'Gina', 'Ugo', 'Lia'], ps = [];
     for (let i = 0; i < N; i++) { const q = await phone('#' + room); await q.fill('#name', names[i]); await q.locator('[data-a=join]:not([disabled])').click({ timeout: 40000 }); ps.push(q); }
@@ -59,5 +60,13 @@ const BASE = process.env.BASE || 'http://localhost:8123/', BROKER = process.env.
       await tap(other, '[data-a=sub]'); await ps[idx].waitForSelector('[data-a=back]'); await tap(ps[idx], '[data-a=back]'); await other.waitForTimeout(300);
       const a = await state(other); assert(!a.G.players[t].bot); const e = await playAll(ps, 1); console.log('ricarica, sostituzione e rientro ok');
     }
+    // chat, uscita e rientro
+    await ps[0].waitForTimeout(400);
+    const say = async (q, x) => { if (await q.locator('#sheet:not([hidden])').count()) await tap(q, '[data-a=close]'); await tap(q, '[data-a=chat]'); await q.fill('#msg', x); await q.keyboard.press('Enter'); };
+    await say(ps[0], 'Ciao <b>a tutti</b> & buona partita'); await ps[1].waitForFunction(() => document.querySelector('.bad')?.textContent === '1' || document.querySelector('#toast').textContent.includes('Ciao <b>'));
+    await say(ps[1], 'Ciao Luca!'); await ps[0].waitForFunction(() => document.querySelectorAll('.msg').length === 2); await foto(ps[0], 'chat'); await tap(ps[0], '[data-a=close]');
+    const ctx = ps[1].context(); await ps[1].close(); const back = await ctx.newPage(); back.on('pageerror', e => errs.push(e.stack)); await back.addInitScript(x => { window.SCALA_PASSO = 5; if (x) window.SCALA_BROKERS = [x]; }, BROKER);
+    await back.goto(BASE); await back.waitForSelector('[data-a=rejoin]'); await foto(back, 'in-corso'); await tap(back, '[data-a=rejoin]'); await back.waitForSelector('.game,[data-a=resume],[data-a=start]'); await back.locator('[data-a=chat]').first().waitFor();
+    await back.waitForTimeout(2500); if (await back.locator('#sheet:not([hidden])').count()) await tap(back, '#sheet [data-a=close]'); await tap(back, '[data-a=chat]'); assert.equal(await back.locator('.msg').count(), 2); console.log('chat e rientro ok');
   } finally { console.log(errs.length ? 'ERRORI\n' + errs.slice(0, 5).join('\n') : 'nessun errore nella pagina'); await b.close(); if (errs.length) process.exitCode = 1; }
 })().catch(e => { console.error(e); process.exit(1); });
