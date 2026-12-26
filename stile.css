@@ -1,3 +1,4 @@
+@font-face{font-family:Sora;font-weight:800;src:url(font/sora-latin-800-normal.woff2)}
 @font-face{font-family:Josefin Slab;font-weight:700;src:url(font/josefin.woff2)}
 @font-face{font-family:Figtree;font-weight:500;src:url(font/figtree-latin-500-normal.woff2)}
 @font-face{font-family:Figtree;font-weight:700;src:url(font/figtree-latin-700-normal.woff2)}
@@ -22,9 +23,14 @@ input::placeholder{color:#6d7278}
 /* inizio */
 .home{height:100%;overflow:auto;padding:20px 20px 32px}
 .home>div{max-width:440px;margin:0 auto;display:grid;gap:14px}
-.fan{--w:min(29vw,128px);height:calc(var(--w)*1.72);position:relative;margin-top:4px}
-.fan .card{position:absolute;left:50%;top:14%;margin-left:calc(var(--w)*-.5);transform-origin:50% 130%}
-h1{font:700 44px/1 Josefin Slab,serif;margin:0;text-align:center}
+.logo{display:grid;justify-items:center;gap:8px;margin-top:6px}
+.logo svg{width:min(40vw,168px);overflow:visible}
+h1{font:800 min(11vw,46px)/1 Sora,system-ui,sans-serif;letter-spacing:-.06em;margin:0;text-align:center}
+.tt{transform-box:fill-box;transform-origin:center}
+.nasce .tt{animation:gira .6s cubic-bezier(.2,1.4,.4,1) backwards}.nasce .t2{animation-delay:.13s}.nasce .t3{animation-delay:.26s}.nasce .t4{animation-delay:.39s}
+.nasce h1{animation:sale .5s .6s cubic-bezier(.2,1.4,.4,1) backwards}
+@keyframes gira{from{transform:rotate(-180deg) scale(0)}}@keyframes sale{from{transform:translateY(30px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.nasce *{animation:none!important}}
 .sub{text-align:center;color:var(--soft);margin:-8px 0 4px}
 .box{background:var(--deep);border-radius:22px;padding:16px;display:grid;gap:12px}
 .box h2{font-size:18px;margin:0}
