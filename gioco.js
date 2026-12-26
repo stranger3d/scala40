@@ -74,6 +74,7 @@
     if (e?.k === 'deal') { clearTimeout(flash.t); $('#flash').classList.remove('s', 'fest'); }
     record(s);
     seen = k; if (ROOM) remember(); render(); drive();
+    if (mine()?.bot && Date.now() < torno) setTimeout(() => { if (mine()?.bot) comeBack(); }, 60); // una mossa del computer partita nello stesso istante aveva scavalcato il rientro
   }
   /* ---------- Animazioni ---------- */
   const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -162,6 +163,8 @@
     const g = store('stanza-' + u.room), on = g && M.valid(g) && g.phase !== 'over' && M.player(g, me.id);
     return { room: u.room, text: on ? 'Mano ' + g.round + ' con ' + g.players.filter(p => p.id !== me.id).map(p => p.name).join(', ') : 'Codice ' + u.room + ', sala d\'attesa' };
   }
+  let torno = 0; // fino a quando insistere per riprendere il posto dal computer
+  function comeBack() { const s = JSON.parse(JSON.stringify(G)); M.player(s, me.id).bot = false; s.rev++; s.ev = { k: 'back', p: me.id }; commit(s); }
   function play(a) { try { const s = M.act(G, me.id, a); return commit(s); } catch (e) { toast(e.message); return false; } }
   // Chi muove i giocatori guidati dal computer: in solitario io, a distanza il primo giocatore presente dopo di loro
   function drive() {
@@ -338,7 +341,7 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
     sub: () => { // il computer sostituisce chi non c'e' finche' non torna
       const s = JSON.parse(JSON.stringify(G)); s.players[s.turn].bot = true; s.rev++; s.ev = { k: 'sub', p: me.id }; driver = s.gid + '-' + cur().id; commit(s);
     },
-    back: () => { const s = JSON.parse(JSON.stringify(G)); M.player(s, me.id).bot = false; s.rev++; s.ev = { k: 'back', p: me.id }; commit(s); }
+    back: () => { torno = Date.now() + 8000; comeBack(); }
   };
 
   /* ---------- Tocchi e trascinamento ---------- */

@@ -57,8 +57,8 @@ const BASE = process.env.BASE || 'http://localhost:8123/', BROKER = process.env.
       const s = await Promise.all(ps.map(state)); assert(new Set(s.map(x => x.G.rev)).size === 1);
       // chi se ne va viene sostituito dal computer e poi rientra
       const t = s[0].G.turn, idx = s.findIndex(x => x.me.id === s[0].G.players[t].id), other = ps[(idx + 1) % N];
-      await tap(other, '[data-a=sub]'); await ps[idx].waitForSelector('[data-a=back]'); await tap(ps[idx], '[data-a=back]'); await other.waitForTimeout(300);
-      const a = await state(other); assert(!a.G.players[t].bot); const e = await playAll(ps, 1); console.log('ricarica, sostituzione e rientro ok');
+      await tap(other, '[data-a=sub]'); await ps[idx].waitForSelector('[data-a=back]'); await tap(ps[idx], '[data-a=back]'); let a; for (let i = 0; i < 40 && (!a || a.G.players[t].bot); i++) { await other.waitForTimeout(250); a = await state(other); } // il server pubblico può metterci qualche secondo
+      assert(!a.G.players[t].bot, 'il rientro non arriva'); const e = await playAll(ps, 1); console.log('ricarica, sostituzione e rientro ok');
     }
     // avviso di turno, reazioni, classifica, impostazioni
     assert(await ps[0].evaluate(() => window.VIBRA) > 3, 'nessun avviso di turno');
