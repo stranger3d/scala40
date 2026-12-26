@@ -7,7 +7,7 @@
   const ROOM = NET ? decodeURIComponent(location.hash.slice(1)).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) : '';
   const BOTS = ['Ada', 'Bruno', 'Carla', 'Dino', 'Elsa'];
   const me = store('io') || { id: Math.random().toString(36).slice(2, 12), name: '' }; store('io', me);
-  const pref = store('pref') || { n: 2, limit: 101 };
+  const pref = store('pref') || { n: 2, limit: 101 }; pref.modo ??= 0;
   if (!pref.v) { pref.v = 3; pref.sort = 'comb'; } // dalla versione 3 la mano parte ordinata per combinazioni
   for (const [k, v] of Object.entries({ veste: 0, felt: 0, back: 0, felt1: 0, back1: 1, felt2: 0, back2: 4, suono: 1, vibra: 1 })) if (!Number.isInteger(pref[k])) pref[k] = v;
   if (pref.veste < 0 || pref.veste > 2) pref.veste = 0;
@@ -149,6 +149,22 @@
       e.animate([{ transform: `translate(${o.x + o.width / 2 - n.x - n.width / 2}px,${o.y + o.height / 2 - n.y - n.height / 2}px) scale(${o.width / n.width})`, zIndex: z }, { transform: end === 'none' ? 'none' : end, zIndex: z }], { duration: old.has(e.dataset.c) ? 300 : 460, easing: 'cubic-bezier(.2,.8,.2,1)' });
     });
   }
+  const MOLLA = 'cubic-bezier(.3,1.35,.5,1)';
+  function slide(el, o) { // la luce scivola dal vecchio posto (o) al pulsante el
+    if (!el || calm()) return;
+    if (!o) return void el.animate([{ transform: 'scale(.92)' }, { transform: 'none' }], { duration: 320, easing: MOLLA });
+    const box = el.parentElement, p = box.getBoundingClientRect(), n = el.getBoundingClientRect(), s = getComputedStyle(el), g = document.createElement('i'), at = r => ({ left: r.x - p.x + 'px', top: r.y - p.y + 'px', width: r.width + 'px', height: r.height + 'px' });
+    g.className = 'scia'; Object.assign(g.style, { backgroundColor: s.backgroundColor, backgroundImage: s.backgroundImage, borderRadius: s.borderRadius }, at(n)); box.append(g);
+    g.animate([at(o), at(n)], { duration: 380, easing: MOLLA }).onfinish = () => g.remove();
+    const off = { backgroundColor: 'transparent', backgroundImage: 'none', boxShadow: 'none' }; el.animate([off, off], { duration: 370 });
+  }
+  let turno = ''; // chi aveva il turno all'ultimo disegno: quando cambia, l'alone passa da uno all'altro
+  const posto = id => id === me.id ? $('.pil') : $(`.opp[data-p="${id}"]`)?.closest('.seat');
+  function halo(o, id) {
+    const n = posto(id)?.getBoundingClientRect(); if (!o || !n || calm()) return;
+    const d = document.createElement('div'), at = r => ({ left: r.x + 'px', top: r.y + 'px', width: r.width + 'px', height: r.height + 'px' }); d.className = 'alone'; $('#volo').append(d);
+    d.animate([{ ...at(o), opacity: 1 }, { ...at(n), opacity: 1, offset: .8 }, { ...at(n), opacity: 0 }], { duration: 620, easing: MOLLA }).onfinish = () => d.remove();
+  }
   let lastReact = 0;
   function bubble(id, x) { // reazione vicino al nome di chi la manda
     if (!REACT[x] || page !== 'game') return;
@@ -233,6 +249,7 @@
     if (!G || page === 'home') return lobby();
     const old = new Map([...document.querySelectorAll('.game [data-c]')].map(e => [e.dataset.c, e.getBoundingClientRect()])), was = !!$('.game');
     const from = { stock: $('.stock')?.getBoundingClientRect(), disc: $('.disc')?.getBoundingClientRect(), p: $(`[data-p="${G.ev?.p}"]`)?.getBoundingClientRect() };
+    const luce = $('.acts .main'), prima = luce && { a: luce.dataset.a, r: luce.getBoundingClientRect() }, alone = turno && posto(turno)?.getBoundingClientRect();
     const scroll = [...document.querySelectorAll('.table,.side')].map(e => e.scrollTop), p = mine(), turn = myTurn(), h = order.filter(c => !inStage().includes(c)), top = G.disc[G.disc.length - 1], under = G.disc[G.disc.length - 2];
     const one = sel.length === 1 ? sel[0] : null, can = turn && !!G.drawn;
     const others = G.players.slice(G.players.indexOf(p) + 1).concat(G.players.slice(0, Math.max(0, G.players.indexOf(p))));
@@ -246,7 +263,7 @@
     const chip = o => `<div class="opp ${o === cur() && G.phase === 'play' ? 'now' : ''} ${o.out ? 'out' : ''}" data-p="${esc(o.id)}"><b>${esc(o.name)}</b><span title="Carte in mano e punti">${o.out ? 'eliminato' : `<i></i>${G.hands[o.id].length} · ${o.score} pt${o.opened ? '<em class="ap" title="Ha aperto"></em>' : ''}`}</span></div>`;
     const meld = (m, i) => `<div role="button" tabindex="0" class="meld ${can && p?.opened && one !== null && M.attach(m, one).length ? 'ok' : ''}" data-m="${i}">${meldHTML(m, true)}</div>`;
     const empty = '<div class="empty">Il tavolo è vuoto. Per aprire servono combinazioni da almeno 40 punti.</div>', stock = `<button class="pile stock ${turn && !G.drawn ? 'hot' : ''}" data-a="draw" aria-label="Pesca dal mazzo"><div class="card back d${deck(G.stock[G.stock.length - 1])}"></div><span class="n">${G.stock.length}</span></button>`;
-    const disc = inner => `<button class="pile disc ${turn && !G.drawn && p.opened || can && one !== null ? 'hot' : ''}" data-a="disc" aria-label="Scarti${top === undefined ? '' : ': ' + label(top)}">${inner}</button>`, saying = `<div class="say">${good ? `<b class="yes">${title(good)}</b>${M.value(good)} punti: tocca Cala` : say(p, turn)}</div>`;
+    const disc = inner => `<button class="pile disc ${turn && !G.drawn && p.opened || can && one !== null ? 'hot' : ''}" data-a="disc" aria-label="Scarti${top === undefined ? '' : ': ' + label(top)}">${inner}</button>`, saying = `<div class="say"><div class="pil ${turn ? !G.drawn || good ? 'pieno' : 'tu' : ''}">${good ? `<b class="yes">${title(good)}</b><span>${M.value(good)} punti: tocca Cala</span>` : say(p, turn)}</div></div>`;
     // tutti intorno al tavolo: ognuno con le sue combinazioni sotto il nome, le mie davanti a me
     const low = `<div class="low">${staged.length ? `<div class="stage"><div class="sum">Apertura<br>${sum} di 40</div>${staged.map((g, i) => `<button class="meld" data-g="${i}" aria-label="Rimetti in mano">${meldHTML(M.options(g.cards)[g.i], false)}</button>`).join('')}<button class="gold" data-a="open" ${sum < 40 ? 'disabled' : ''}>Apri</button></div>` : ''}${combs.length ? `<div class="combs"><span>In mano</span>${combs.map((m, i) => `<button class="g${i % 4}" data-comb="${m.cards}">${title(m)} · ${M.value(m)}</button>`).join('')}</div>` : ''}</div>`;
     let table; {
@@ -265,6 +282,8 @@
     fitAll(); document.querySelectorAll('.table,.side').forEach((e, i) => { if (scroll[i]) e.scrollTop = scroll[i]; });
     if (fx && ['open', 'meld', 'attach', 'swap'].includes(fx.e?.k)) ($('.game .mini.new') || $(`[data-p="${fx.e.p}"]`)?.parentNode.lastElementChild)?.scrollIntoView({ block: 'nearest' });
     animate(old, from, was);
+    const ora = $('.acts .main'); if (was && ora && ora.dataset.a !== prima?.a) slide(ora, prima?.r);
+    const di = G.phase === 'play' ? cur().id : ''; if (was && di && turno && di !== turno) halo(alone, di); turno = di;
     if (G.phase !== 'play' && sheet !== 'fine' + G.gid + G.round) { const k = sheet = 'fine' + G.gid + G.round; setTimeout(() => { if (sheet !== k) return; if ($('#sheet').dataset.k === 'chat') after = true; else scores(); }, window.SCALA_PASSO ?? 2300); }
     if (G.phase === 'play' && $('#sheet').dataset.k === 'scores') close();
   }
@@ -275,7 +294,7 @@
     if (!turn) return `<b>Tocca a ${esc(cur().name)}</b>` + (p?.out ? 'Sei fuori: guardi la partita' : 'Intanto ordina le tue carte');
     if (!G.drawn) return '<b>Tocca a te: pesca</b>' + (p.opened ? 'Dal mazzo o lo scarto' : 'Tocca il mazzo');
     if (G.must !== null) return `<b>Cala la carta presa</b>${label(G.must)}`;
-    return p.opened ? '<b>Cala o attacca</b>Poi scarta una carta' : '<b>Prepara i 40 punti</b>Oppure scarta una carta';
+    return p.opened ? '<b>Cala o attacca</b>Poi scarta una carta' : '<b>Prepara i 40 punti</b>o scarta una carta';
   }
   const LOGO = '<path class="tr" pathLength="1" d="M46 112L32 50L70 80L100 28L130 80L168 50L154 112Z"/><path class="tr ba" pathLength="1" d="M50 136H150"/>'; // corona a tratto unico
   let born = false; // l'animazione del logo si vede solo all'apertura
@@ -284,14 +303,15 @@
     const saved = G && G.phase !== 'over' && !ROOM, back = ROOM ? null : ongoing(), live = net?.live(), P = net?.players() || [], joined = P.some(p => p.id === me.id), seg = (k, list) => `<div class="seg">${list.map(([v, t]) => `<button data-set="${k}" data-v="${v}" aria-pressed="${pref[k] === v}">${t}</button>`).join('')}</div>`;
     const typed = $('#name')?.value ?? me.name, focus = document.activeElement?.id, code = $('#code')?.value || '', y = $('.home')?.scrollTop;
     const limit = `<div><div class="lab">Si gioca</div>${seg('limit', [[0, 'Mano secca'], [101, 'A 101'], [201, 'A 201']])}</div>`, name = `<div><label class="lab" for="name">Il tuo nome</label><input id="name" maxlength="14" autocomplete="off" placeholder="Scrivi il tuo nome" value="${esc(typed)}"></div>`;
-    app.innerHTML = `<div class="home"><div><div class="logo ${born ? '' : 'nasce'}"><svg viewBox="26 20 148 124" aria-hidden="true">${LOGO}</svg><h1>Dal Colorato</h1></div><p class="sub">Scala 40</p>` + (ROOM ? `
+    const amici = `<p class="note">Crea la partita e manda il link: ognuno gioca dal suo telefono.</p><button class="gold" data-a="create">Crea una partita</button><div class="row"><input id="code" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Hai un codice?" aria-label="Codice della partita" value="${esc(code)}"><button class="fit" data-a="enter">Vai</button></div>`;
+    app.innerHTML = `<div class="home"><div><div class="logo ${born ? '' : 'nasce'}"><svg viewBox="26 20 148 124" aria-hidden="true">${LOGO}</svg><h1>Dal Colorato</h1><p class="sub">Scala 40</p></div>` + (ROOM ? `
 <div class="box"><div class="row"><div><div class="lab">Codice della partita</div><div class="code">${ROOM}</div></div><button class="fit main" data-a="invite">Invita</button></div>
 ${live ? '' : '<p class="note">Mi collego…</p>'}${P.length ? `<div class="who">${P.map(p => `<span>${esc(p.name)}${p.id === me.id ? ' (tu)' : ''}</span>`).join('')}</div>` : live ? '<p class="note">Non è ancora entrato nessuno.</p>' : ''}
 ${G && G.phase !== 'over' && mine() ? '<button class="gold" data-a="resume">Torna al tavolo</button>' : joined ? limit + `<button class="gold" data-a="start" ${live && P.length > 1 && P.length < 7 ? '' : 'disabled'}>${P.length > 6 ? 'Al massimo 6 giocatori' : P.length > 1 ? 'Dai le carte' : 'Aspetta almeno un altro giocatore'}</button><button data-a="leave">Esci dalla partita</button>` : name + `<button class="gold" data-a="join" ${live ? '' : 'disabled'}>Entra</button>`}
 ${G && G.phase !== 'over' && !mine() ? '<p class="note">C\'è già una partita in corso: entrerai alla prossima.</p>' : ''}</div><button data-a="chat">Chat${badge()}</button><button data-a="alone">Gioca contro il computer</button>` : `
 ${back ? `<div class="box on"><h2>Partita in corso</h2><p class="note">Con gli amici. ${esc(back.text)}</p><div class="row"><button class="gold" data-a="rejoin">Rientra</button><button class="fit" data-a="forget">Togli</button></div></div>` : ''}${saved ? `<div class="box on"><h2>Partita in corso</h2><p class="note">Contro il computer. Mano ${G.round}, ${G.players.length - 1} ${G.players.length > 2 ? 'avversari' : 'avversario'}</p><button class="gold" data-a="resume">Rientra</button></div>` : ''}
-<div class="box"><h2>Contro il computer</h2>${name}<div><div class="lab">Avversari</div>${seg('n', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']])}</div>${limit}<button class="${saved ? 'main' : 'gold'}" data-a="solo">${saved ? 'Nuova partita' : 'Gioca'}</button></div>
-${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="create">Crea una partita</button><div class="row"><input id="code" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Hai un codice?" aria-label="Codice della partita" value="${esc(code)}"><button class="fit" data-a="enter">Vai</button></div></div>` : '<p class="note" style="text-align:center">Per giocare da più telefoni il gioco va prima messo online.</p>'}`) + `<div class="row trio"><button data-a="rules">Regole</button><button data-a="ranking">Classifica</button><button data-a="settings">Impostazioni</button>${ask ? '<button data-a="install">Installa</button>' : ''}</div></div></div>`;
+<div class="box">${name}${NET ? seg('modo', [[0, 'Col computer'], [1, 'Con gli amici']]) : ''}<div class="modo">${NET && pref.modo ? amici : `<div><div class="lab">Avversari</div>${seg('n', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']])}</div>${limit}<button class="${saved ? 'main' : 'gold'}" data-a="solo">${saved ? 'Nuova partita' : 'Gioca'}</button>`}</div></div>
+${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più telefoni il gioco va prima messo online.</p>'}`) + `<div class="row trio"><button data-a="rules">Regole</button><button data-a="ranking">Classifica</button><button data-a="settings">Impostazioni</button>${ask ? '<button data-a="install">Installa</button>' : ''}</div></div></div>`;
     if (y) $('.home').scrollTop = y;
     if (!born) setTimeout(() => { born = true; $('.logo')?.classList.remove('nasce'); }, 1700);
     if (focus && ['name', 'code'].includes(focus)) { const e = $('#' + focus); e?.focus(); e?.setSelectionRange(99, 99); }
@@ -411,15 +431,23 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
     else if (d.set) { // si aggiorna sul posto: ridisegnare tutto farebbe saltare la pagina
       pref[d.set === 'felt' || d.set === 'back' ? own(d.set) : d.set] = +d.v; store('pref', pref);
       if (d.set === 'veste') { dress(); $('#defs').innerHTML = Carte.defs(pref.veste); const s = $('#sheet>div'), y = s.scrollTop; settings(); $('#sheet>div').scrollTop = y; if ($('.stock .back')) $('.stock .back').className = 'card back d' + deck(G.stock[G.stock.length - 1]); return; }
+      const seg = t.closest('.seg'), old = seg?.querySelector('[aria-pressed=true]')?.getBoundingClientRect(), mosso = seg && t.getAttribute('aria-pressed') !== 'true';
+      if (d.set === 'modo') { if (mosso) modo(old); return; }
       document.querySelectorAll(`[data-set="${d.set}"]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v));
+      if (mosso) slide(t, old);
       if (d.set === 'felt') dress();
       if (d.set === 'back' && $('.stock .back')) $('.stock .back').className = 'card back d' + deck(G.stock[G.stock.length - 1]);
       if (d.set === 'suono' && pref.suono || d.set === 'vibra' && pref.vibra) ring();
     }
     else if (d.m && $('.game')?.contains(t)) { if (sel.length) doAttach(+d.m, sel); else if (myTurn() && G.drawn) toast('Scegli prima una carta dalla mano'); }
   });
+  function modo(old) { // contro il computer / con gli amici: il riquadro si allunga o si accorcia
+    const h = $('.modo').offsetHeight; lobby(); slide($('[data-set=modo][aria-pressed=true]'), old); if (calm()) return;
+    const m = $('.modo'), n = m.offsetHeight; m.animate([{ height: h + 'px', overflow: 'hidden' }, { height: n + 'px', overflow: 'hidden' }], { duration: 340, easing: MOLLA });
+    [...m.children].forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 45, easing: MOLLA, fill: 'backwards' }));
+  }
   const toggle = c => { sel = sel.includes(c) ? sel.filter(x => x !== c) : [...sel, c]; render(); };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key !== 'Enter' && e.key !== ' ') return; const t = e.target; if (t.id === 'name') return e.key === 'Enter' ? $('[data-a=join],[data-a=solo]')?.click() : undefined; if (t.id === 'code') return e.key === 'Enter' ? A.enter() : undefined; if (t.id === 'msg') return e.key === 'Enter' ? A.send() : undefined; if (t.classList?.contains('hc')) { e.preventDefault(); toggle(+t.dataset.c); } else if (t.dataset?.m) t.click(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key !== 'Enter' && e.key !== ' ') return; const t = e.target; if (t.id === 'name') return e.key === 'Enter' ? $('[data-a=join],[data-a=solo],[data-a=create]')?.click() : undefined; if (t.id === 'code') return e.key === 'Enter' ? A.enter() : undefined; if (t.id === 'msg') return e.key === 'Enter' ? A.send() : undefined; if (t.classList?.contains('hc')) { e.preventDefault(); toggle(+t.dataset.c); } else if (t.dataset?.m) t.click(); });
   app.addEventListener('pointerdown', e => { const t = e.target.closest('.hc'); if (!t || drag || e.button) return; drag = { t, id: e.pointerId, c: +t.dataset.c, x: e.clientX, y: e.clientY, at: e.timeStamp, on: false }; t.setPointerCapture(e.pointerId); });
   app.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;

@@ -44,7 +44,7 @@ const BASE = process.env.BASE || 'http://localhost:8123/', BROKER = process.env.
     }
   }
   try {
-    const p = await phone(); await foto(p, 'inizio'); await p.fill('#name', 'Luca'); await tap(p, '[data-set=n][data-v="3"]'); await tap(p, '[data-a=solo]');
+    const p = await phone(); await foto(p, 'inizio'); await p.fill('#name', 'Luca'); if (await p.locator('[data-set=modo]').count()) { await tap(p, '[data-set=modo][data-v="1"]'); assert.equal(await p.locator('[data-a=create]').count(), 1); assert.equal(await p.inputValue('#name'), 'Luca'); await tap(p, '[data-set=modo][data-v="0"]'); } await tap(p, '[data-set=n][data-v="3"]'); await tap(p, '[data-a=solo]');
     if (!process.env.REMOTO) { const r = await playAll([p], 99); console.log('contro il computer: partita finita in', r.done, 'mani, vince', r.G.players.find(x => x.id === r.G.winner).name); await foto(p, 'vittoria'); }
     if (process.env.SOLO) return;
     const room = 'PROVA' + Math.floor(Math.random() * 1e6), names = ['Luca', 'Marta', 'Piero', 'Gina', 'Ugo', 'Lia'], ps = [];
