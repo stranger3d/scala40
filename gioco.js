@@ -227,7 +227,7 @@
   function lobby() {
     page = 'home';
     const saved = G && G.phase !== 'over' && !ROOM, back = ROOM ? null : ongoing(), live = net?.live(), P = net?.players() || [], joined = P.some(p => p.id === me.id), seg = (k, list) => `<div class="seg">${list.map(([v, t]) => `<button data-set="${k}" data-v="${v}" aria-pressed="${pref[k] === v}">${t}</button>`).join('')}</div>`;
-    const typed = $('#name')?.value ?? me.name, focus = document.activeElement?.id, code = $('#code')?.value || '';
+    const typed = $('#name')?.value ?? me.name, focus = document.activeElement?.id, code = $('#code')?.value || '', y = $('.home')?.scrollTop;
     const limit = `<div><div class="lab">Si gioca</div>${seg('limit', [[0, 'Mano secca'], [101, 'A 101'], [201, 'A 201']])}</div>`, name = `<div><label class="lab" for="name">Il tuo nome</label><input id="name" maxlength="14" autocomplete="off" placeholder="Scrivi il tuo nome" value="${esc(typed)}"></div>`;
     app.innerHTML = `<div class="home"><div><div class="fan">${[39, 12, 52, 34, 10].map((c, i) => card(c, '', `style="transform:rotate(${(i - 2) * 15}deg)"`)).join('')}</div><h1>Dal Colorato</h1><p class="sub">Scala 40</p>` + (ROOM ? `
 <div class="box"><div class="row"><div><div class="lab">Codice della partita</div><div class="code">${ROOM}</div></div><button class="fit main" data-a="invite">Invita</button></div>
@@ -237,6 +237,7 @@ ${G && G.phase !== 'over' && !mine() ? '<p class="note">C\'è già una partita i
 ${back ? `<div class="box on"><h2>Partita in corso</h2><p class="note">Con gli amici. ${esc(back.text)}</p><div class="row"><button class="gold" data-a="rejoin">Rientra</button><button class="fit" data-a="forget">Togli</button></div></div>` : ''}${saved ? `<div class="box on"><h2>Partita in corso</h2><p class="note">Contro il computer. Mano ${G.round}, ${G.players.length - 1} ${G.players.length > 2 ? 'avversari' : 'avversario'}</p><button class="gold" data-a="resume">Rientra</button></div>` : ''}
 <div class="box"><h2>Contro il computer</h2>${name}<div><div class="lab">Avversari</div>${seg('n', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']])}</div>${limit}<button class="${saved ? 'main' : 'gold'}" data-a="solo">${saved ? 'Nuova partita' : 'Gioca'}</button></div>
 ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="create">Crea una partita</button><div class="row"><input id="code" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Hai un codice?" aria-label="Codice della partita" value="${esc(code)}"><button class="fit" data-a="enter">Vai</button></div></div>` : '<p class="note" style="text-align:center">Per giocare da più telefoni il gioco va prima messo online.</p>'}`) + `<div class="row trio"><button data-a="rules">Regole</button><button data-a="ranking">Classifica</button><button data-a="settings">Impostazioni</button>${ask ? '<button data-a="install">Installa</button>' : ''}</div></div></div>`;
+    if (y) $('.home').scrollTop = y;
     if (focus && ['name', 'code'].includes(focus)) { const e = $('#' + focus); e?.focus(); e?.setSelectionRange(99, 99); }
   }
 
@@ -354,7 +355,13 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
     else if (d.comb) { const c = d.comb.split(',').map(Number); sel = c.length === sel.length && c.every(x => sel.includes(x)) ? [] : c; render(); }
     else if (d.pick) { close(); pick(+d.pick); }
     else if (d.g) { staged.splice(+d.g, 1); render(); }
-    else if (d.set) { pref[d.set] = +d.v; store('pref', pref); render(); if ($('#sheet').dataset.k === 'set') { dress(); const y = $('#sheet>div').scrollTop; settings(); $('#sheet>div').scrollTop = y; if (d.set === 'suono' && pref.suono || d.set === 'vibra' && pref.vibra) ring(); } }
+    else if (d.set) { // si aggiorna sul posto: ridisegnare tutto farebbe saltare la pagina
+      pref[d.set] = +d.v; store('pref', pref);
+      document.querySelectorAll(`[data-set="${d.set}"]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v));
+      if (d.set === 'felt') dress();
+      if (d.set === 'back' && $('.stock .back')) $('.stock .back').className = 'card back d' + deck(G.stock[G.stock.length - 1]);
+      if (d.set === 'suono' && pref.suono || d.set === 'vibra' && pref.vibra) ring();
+    }
     else if (d.m && $('.game')?.contains(t)) { if (sel.length) doAttach(+d.m, sel); else if (myTurn() && G.drawn) toast('Scegli prima una carta dalla mano'); }
   });
   const toggle = c => { sel = sel.includes(c) ? sel.filter(x => x !== c) : [...sel, c]; render(); };
