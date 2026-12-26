@@ -80,7 +80,8 @@
     const mid = $('.mid'), pila = $('.stock'), posto = () => { const p = pila.getBoundingClientRect(); return innerHeight / 2 - p.height / 2 - (p.top - mid.getBoundingClientRect().top) - t.getBoundingClientRect().top; };
     if (S.length) fitSeats(g, t, S, big, posto());
     const tutto = t.clientHeight, usato = Math.max(...[...t.children].map(e => e.getBoundingClientRect().bottom)) - t.getBoundingClientRect().top + 4, h = Math.min(tutto, Math.max(usato, posto()));
-    t.style.flex = `0 0 ${h}px`; mid.style.marginBottom = tutto - h + 'px';
+    const su = Math.min(18, (tutto - h) * .6); // la mano si alza un po' sopra i tasti, se c'e' spazio
+    t.style.flex = `0 0 ${h}px`; mid.style.marginBottom = tutto - h - su + 'px'; $('.hand').style.marginBottom = su + 'px';
   }
   function fitSeats(g, t, S, big, centro) {
     const cols = +t.dataset.cols, rows = Math.ceil(t.querySelectorAll('.seat').length / cols), chip = $('.opp').offsetHeight;
