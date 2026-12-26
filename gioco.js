@@ -76,8 +76,16 @@
     }
     const t = $('.table'), my = $('.mio .melds'), S = [...t.querySelectorAll('.melds')], big = innerHeight > 850 && innerWidth > 700;
     if (my) fit(my, big ? 100 : 72, big ? 2 : 1.45, 1);
-    if (!S.length) return;
+    // mazzo e scarti stanno al centro dello schermo: posto() e' l'altezza che il tavolo degli altri deve avere perche' succeda
+    const mid = $('.mid'), pila = $('.stock'), posto = () => { const p = pila.getBoundingClientRect(); return innerHeight / 2 - p.height / 2 - (p.top - mid.getBoundingClientRect().top) - t.getBoundingClientRect().top; };
+    if (S.length) fitSeats(g, t, S, big, posto());
+    const tutto = t.clientHeight, usato = Math.max(...[...t.children].map(e => e.getBoundingClientRect().bottom)) - t.getBoundingClientRect().top + 4, h = Math.min(tutto, Math.max(usato, posto()));
+    t.style.flex = `0 0 ${h}px`; mid.style.marginBottom = tutto - h + 'px';
+  }
+  function fitSeats(g, t, S, big, centro) {
     const cols = +t.dataset.cols, rows = Math.ceil(t.querySelectorAll('.seat').length / cols), chip = $('.opp').offsetHeight;
+    const alto = (centro - 12 - (rows - 1) * 6) / rows - chip - 11;
+    if (centro < t.clientHeight && alto > 40 && S.every(b => fit(b, alto, big ? 2 : 1.6, 1.1) <= alto + 1)) return;
     for (let pw = parseFloat(g.style.getPropertyValue('--pw')); ; pw -= 6) { // se non ci sta, cedono un po' di spazio mazzo e scarti
       const tall = (t.clientHeight - 12 - (rows - 1) * 6) / rows - chip - 11, over = S.map(b => fit(b, tall, big ? 2 : 1.6, .8)).some(h => h > tall + 1);
       if (!over || pw < 64) break;
