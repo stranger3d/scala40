@@ -250,6 +250,9 @@ h1{font:800 min(11vw,46px)/1 Sora,system-ui,sans-serif;letter-spacing:-.06em;mar
 /* mazzi: le carte si scelgono a parte dalla veste */
 [data-mazzo="1"]{--cf:Cormorant Garamond,serif;--cbg:#f7f0de;--cr:#a02a2a;--ck:#231d18;--jolly:#d9b76c;--onjolly:#231d18}
 [data-mazzo="2"]{--cf:Manrope,system-ui,sans-serif;--cr:#e0343a;--ck:#14161a;--jolly:#4c8dff;--onjolly:#fff}
+[data-mazzo="3"]{--cr:#b3202c;--ck:#16264f;--jolly:#d9a441}
+[data-mazzo="4"]{--cf:Sora,system-ui,sans-serif;--cr:#d8141f;--ck:#0c0d10;--jolly:#ffc83d}[data-mazzo="4"] .mini{font-size:calc(17px*var(--k));font-weight:800;letter-spacing:-.06em;padding-top:calc(5px*var(--k))}
+[data-mazzo="5"]{--cf:Cormorant Garamond,serif;--cbg:#f5ecd6;--cr:#a8402b;--ck:#23413f;--jolly:#c8963e;--onjolly:#2b211a}[data-mazzo="5"] .mini{font-size:calc(24px*var(--k));padding-top:calc(3px*var(--k))}[data-mazzo="5"] .mini svg{margin-top:0}[data-mazzo="5"] :is(.card,.mini){font-variant-numeric:lining-nums}
 /* scelta della veste e del mazzo */
 .vesti .mz{background:var(--felt);height:76px}.vesti .mz .card{--w:40px;transform:rotate(-7deg)}.vesti .mz .card+.card{margin-left:-17px;transform:translateY(-3px)}.vesti .mz .card+.card+.card{transform:rotate(7deg)}
 .vesti{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}

@@ -9,9 +9,9 @@
   const me = store('io') || { id: Math.random().toString(36).slice(2, 12), name: '' }; store('io', me);
   const pref = store('pref') || { n: 2, limit: 101 }; pref.modo ??= 0;
   if (!pref.v) { pref.v = 3; pref.sort = 'comb'; } // dalla versione 3 la mano parte ordinata per combinazioni
-  for (const [k, v] of Object.entries({ veste: 0, felt: 0, back: 0, felt1: 0, back1: 1, felt2: 0, back2: 4, suono: 1, vibra: 1 })) if (!Number.isInteger(pref[k])) pref[k] = v;
+  for (const [k, v] of Object.entries({ veste: 0, felt: 0, back: 0, felt1: 0, back1: 1, felt2: 0, back2: 4, back3: 0, back4: 0, back5: 0, suono: 1, vibra: 1 })) if (!Number.isInteger(pref[k])) pref[k] = v;
   if (pref.veste < 0 || pref.veste > 2) pref.veste = 0;
-  if (![0, 1, 2].includes(pref.mazzo)) pref.mazzo = pref.veste;
+  if (![0, 1, 2, 3, 4, 5].includes(pref.mazzo)) pref.mazzo = pref.veste;
   const own = k => k + (pref[k === 'back' ? 'mazzo' : 'veste'] || ''); // ogni veste ricorda il suo tavolo, ogni mazzo il suo retro
   // colori del tavolo per veste: panno, scuro, testo tenue, centro del panno
   const FELT = [
@@ -40,7 +40,7 @@
   document.head.append(Object.assign(document.createElement('style'), { textContent: Carte.backs.map((L, v) => L.map((u, i) => `[data-mazzo="${v}"] .back.d${i}{background-image:${u}}`).join('')).join('') }));
 
   /* ---------- Pezzi ---------- */
-  const card = (c, cls = '', at = '', plus = false) => `<svg class="card ${cls}" data-c="${c}" ${at} ${plus ? 'viewBox="0 0 250 350"' : ''}><use href="#k${c % 54}"/>${plus ? '<g><circle cx="33" cy="128" r="25" fill="#1c8a5a" stroke="#fff" stroke-width="4"/><path d="M33 115v26M20 128h26" stroke="#fff" stroke-width="7" stroke-linecap="round"/></g>' : ''}</svg>`;
+  const card = (c, cls = '', at = '', plus = false) => `<svg class="card ${cls}" data-c="${c}" ${at} ${plus ? 'viewBox="0 0 250 350"' : ''}><use href="#k${c % 54}"/>${plus ? `<g${pref.mazzo === 4 ? ' transform="translate(12 56)"' : ''}><circle cx="33" cy="128" r="25" fill="#1c8a5a" stroke="#fff" stroke-width="4"/><path d="M33 115v26M20 128h26" stroke="#fff" stroke-width="7" stroke-linecap="round"/></g>` : ''}</svg>`;
   const NAME = ['', 'Asso', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', 'Otto', 'Nove', 'Dieci', 'Fante', 'Donna', 'Re'];
   const label = c => M.isJ(c) ? 'Jolly' : NAME[M.rank(c)] + ' di ' + M.SUITS[M.suit(c)];
   const red = c => !M.isJ(c) && M.suit(c) < 2 ? 'r' : '';
@@ -200,7 +200,7 @@
     const L = Object.values(T).sort((a, b) => b.v - a.v || b.c - a.c || a.g - b.g), solo = all.filter(g => !g.net && g.win);
     show(`<h2>Classifica di famiglia</h2>${L.length ? `<table><thead><tr><th>Giocatore</th><th>Vinte</th><th>Mani chiuse</th><th>Giocate</th></tr></thead><tbody>${L.map(r => `<tr><td>${esc(r.n)}</td><td><b>${r.v}</b></td><td>${r.c}</td><td>${r.g}</td></tr>`).join('')}</tbody></table>` : '<p>Qui compariranno partite vinte e mani chiuse di chi gioca con te, dopo la prima mano con gli amici.</p>'}${solo.length ? `<p>Contro il computer: ${solo.filter(g => g.win === g.me).length} vinte su ${solo.length}.</p>` : ''}<p class="small">Conta le partite giocate da questo telefono. I giocatori si riconoscono dal nome, quindi usate sempre lo stesso.</p><button class="main" data-a="close">Chiudi</button>${all.length ? '<button data-a="zero">Azzera la classifica</button>' : ''}`, 'rank');
   }
-  const MAZZI = [['Attuale', 'Josefin Slab', '#fff'], ['Circolo elegante', 'Cormorant Garamond', '#f7f0de'], ['Moderno pulito', 'Manrope', '#fff']];
+  const MAZZI = [['Attuale', 'Josefin Slab', '#fff'], ['Circolo elegante', 'Cormorant Garamond', '#f7f0de'], ['Moderno pulito', 'Manrope', '#fff'], ['Da circolo', 'Josefin Slab', '#fff'], ['Da casinò', 'Sora', '#fff'], ["D'epoca", 'Cormorant Garamond', '#f5ecd6']];
   function settings() {
     const seg = (k, list) => `<div class="seg">${list.map((t, v) => `<button data-set="${k}" data-v="${v}" aria-pressed="${pref[k in { felt: 1, back: 1 } ? own(k) : k] === v}">${t}</button>`).join('')}</div>`;
     show(`<h2>Impostazioni</h2><h3>Veste</h3><div class="vesti">${['Attuale', 'Circolo elegante', 'Moderno pulito'].map((t, v) => `<button data-set="veste" data-v="${v}" aria-pressed="${pref.veste === v}"><span class="v${v}"><i>A<svg viewBox="0 0 100 100"><path d="${Carte.PIP[0]}"/></svg></i><i>K<svg viewBox="0 0 100 100"><path d="${Carte.PIP[3]}"/></svg></i></span>${t}</button>`).join('')}</div><h3>Tavolo</h3>${seg('felt', FELTS[pref.veste])}<h3>Mazzo di carte</h3><div class="vesti">${MAZZI.map(([t, f, c], v) => `<button data-set="mazzo" data-v="${v}" aria-pressed="${pref.mazzo === v}"><span class="mz"><i class="card" style='background:${Carte.backs[v][0]} 0/cover'></i>${[0, 51].map(k => `<svg class="card" viewBox="0 0 250 350" style="background:${c};font-family:${f}">${Carte.prova(k, v)}</svg>`).join('')}</span>${t}</button>`).join('')}</div><h3>Retro delle carte</h3><div class="backs">${['Misto', 'Blu', 'Rosso', 'Verde', 'Nero'].map((t, v) => `<button data-set="back" data-v="${v}" aria-pressed="${pref[own('back')] === v}"><span>${(v ? [v - 1] : [0, 1]).map(i => `<i class="card back d${i}"></i>`).join('')}</span>${t}</button>`).join('')}</div><h3>Quando tocca a te</h3><div class="row"><div><p class="small">Suono</p>${seg('suono', ['No', 'Sì'])}</div><div><p class="small">Vibrazione</p>${seg('vibra', ['No', 'Sì'])}</div></div>${navigator.vibrate ? '' : '<p class="small">Questo telefono non permette la vibrazione dal browser: usa il suono.</p>'}<button class="main" data-a="close">Fatto</button>`, 'set');
