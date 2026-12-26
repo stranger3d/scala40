@@ -1,7 +1,7 @@
 /* Disegni originali delle carte, in SVG 250x350. */
 const Carte = (() => {
   // vesti: 0 classica, 1 circolo elegante (avorio e oro), 2 moderno pulito (un seme grande)
-  const INCHIOSTRI = [['#d3222b', '#17181c', '#1c3f7c', '#e9b03a'], ['#a02a2a', '#231d18', '#1f3a56', '#c9a55d'], ['#e0343a', '#14161a', '#2f6fe4', '#4c8dff'], ['#b3202c', '#16264f', '#1f6b52', '#d9a441'], ['#d8141f', '#0c0d10', '#2d63c8', '#ffc83d'], ['#a8402b', '#23413f', '#7d9a83', '#c8963e']]; // 3, 4 e 5: i mazzi di mazzi.js
+  const INCHIOSTRI = [['#d3222b', '#17181c', '#1c3f7c', '#e9b03a'], ['#a02a2a', '#231d18', '#1f3a56', '#c9a55d'], ['#e0343a', '#14161a', '#7f5fe0', '#b79cff'], ['#b3202c', '#16264f', '#1f6b52', '#d9a441'], ['#d8141f', '#0c0d10', '#2d63c8', '#ffc83d'], ['#a8402b', '#23413f', '#7d9a83', '#c8963e']]; // 3, 4 e 5: i mazzi di mazzi.js
   let [RED, INK, BLUE, GOLD] = INCHIOSTRI[0]; const SKIN = '#f6dcc0';
   const color = s => s < 2 ? RED : INK;
   // semi in un quadrato 100x100
