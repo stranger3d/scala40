@@ -26,6 +26,11 @@ input::placeholder{color:#6d7278}
 .card{background:var(--cbg);border-radius:calc(var(--w)*.075);width:var(--w);height:calc(var(--w)*1.4);font-family:var(--fc);font-weight:700;display:block;flex:none;box-shadow:0 0 0 .5px #0005,0 1px 3px #0005}
 .back{background-size:cover}
 
+/* apertura dell'app installata: stesso blu e stessa corona dell'icona */
+#avvio{display:none;position:fixed;inset:0;z-index:50;place-items:center;background:#1d446e;pointer-events:none}#avvio svg{width:124px;overflow:visible}
+@media(display-mode:standalone),(display-mode:fullscreen){#avvio{display:grid}}
+.arriva .logo svg{visibility:hidden}
+
 /* inizio */
 .home{height:100%;overflow:auto;padding:20px 20px 32px}
 .home>div{max-width:440px;margin:0 auto;display:grid;gap:14px}

@@ -296,7 +296,7 @@
     if (G.must !== null) return `<b>Cala la carta presa</b>${label(G.must)}`;
     return p.opened ? '<b>Cala o attacca</b>Poi scarta una carta' : '<b>Prepara i 40 punti</b>o scarta una carta';
   }
-  const LOGO = '<path class="tr" pathLength="1" d="M46 112L32 50L70 80L100 28L130 80L168 50L154 112Z"/><g transform="translate(58 137) scale(.21)"><path class="se" style="--n:0" d="M50 3C62 26 92 42 92 64 92 77 82 84 72 84 64 84 57 80 54 73 55 83 58 90 63 97H37C42 90 45 83 46 73 43 80 36 84 28 84 18 84 8 77 8 64 8 42 38 26 50 3Z" transform="translate(-50 -50)"/></g><g transform="translate(86 137) scale(.21)"><path class="se" style="--n:1" d="M50 95C38 72 8 55 8 29 8 13 19 5 30 5 40 5 47 11 50 21 53 11 60 5 70 5 81 5 92 13 92 29 92 55 62 72 50 95Z" transform="translate(-50 -50)"/></g><g transform="translate(114 137) scale(.21)"><path class="se" style="--n:2" d="M50 4A22 22 0 0 1 66 41 22 22 0 1 1 55 66C56 78 60 88 66 96H34C40 88 44 78 45 66A22 22 0 1 1 34 41 22 22 0 0 1 50 4Z" transform="translate(-50 -50)"/></g><g transform="translate(142 137) scale(.21)"><path class="se" style="--n:3" d="M50 3C60 22 74 38 91 50 74 62 60 78 50 97 40 78 26 62 9 50 26 38 40 22 50 3Z" transform="translate(-50 -50)"/></g>'; // corona a tratto unico coi quattro semi alla base
+  const LOGO = $('#avvio svg').innerHTML; // corona a tratto unico coi quattro semi alla base
   let born = false; // l'animazione del logo si vede solo all'apertura
   function lobby() {
     page = 'home';
@@ -486,6 +486,19 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
     if (G) net.seed(G);
     net.seedChat(store('chat-' + ROOM));
   }
+  // App installata: la corona dell'apertura di Android scivola al suo posto, invece di sparire e ricomparire
+  const velo = $('#avvio'), daIcona = getComputedStyle(velo).display !== 'none'; born ||= daIcona;
   render(); drive();
+  if (!daIcona || calm()) velo.remove();
+  else {
+    const root = document.documentElement; root.classList.add('arriva');
+    Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 700))]).then(() => setTimeout(() => {
+      const s = velo.querySelector('svg'), o = s.getBoundingClientRect(), n = $('.logo svg')?.getBoundingClientRect(), fine = () => { root.classList.remove('arriva'); velo.remove(); };
+      velo.animate([{ backgroundColor: getComputedStyle(velo).backgroundColor }, { backgroundColor: 'transparent' }], { duration: 420, easing: 'ease-out', fill: 'forwards' });
+      s.animate([{ transform: 'none', opacity: 1 }, n ? { transform: `translate(${n.x + n.width / 2 - o.x - o.width / 2}px,${n.y + n.height / 2 - o.y - o.height / 2}px) scale(${n.width / o.width})`, opacity: 1 } : { transform: 'scale(1.15)', opacity: 0 }], { duration: 640, easing: 'cubic-bezier(.3,1.18,.4,1)', fill: 'forwards' }).onfinish = fine;
+      document.querySelectorAll('.home h1,.home .sub,.home>div>:not(.logo)').forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 160 + i * 60, easing: MOLLA, fill: 'backwards' }));
+      setTimeout(fine, 1500);
+    }, 120));
+  }
   window.addEventListener('scala-stato', () => { window.SCALA = { G, me, order }; }); // per le prove automatiche
 }
