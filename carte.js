@@ -101,5 +101,6 @@ const Carte = (() => {
     [['#3566b8', '#29529a'], ['#c23b45', '#a52d37'], ['#2c8765', '#20704f'], ['#3b4250', '#2b313d']].map(c => url(backPlain(...c)))];
   const paint = (k, v) => v === 2 ? plain(k) : v ? face(k).replaceAll('#fff', '#f7f0de').replaceAll('#f0c02e', '#d2ae5e') : face(k);
   const defs = (v = 0) => ([RED, INK, BLUE, GOLD] = INCHIOSTRI[v], 0) || '<clipPath id="mezza"><path d="M60 28H190V175H60Z"/></clipPath><clipPath id="fig"><path d="M60 28H190V322H60Z"/></clipPath>' + Array.from({ length: 54 }, (_, k) => `<symbol id="k${k}" viewBox="0 0 250 350">${paint(k, v)}</symbol>`).join('') + PIP.map((d, s) => `<symbol id="s${s}" viewBox="0 0 100 100"><path d="${d}" fill="${color(s)}"/></symbol>`).join('');
-  return { defs, PIP, backs };
+  const prova = (k, v) => { const prima = [RED, INK, BLUE, GOLD]; [RED, INK, BLUE, GOLD] = INCHIOSTRI[v]; const x = paint(k, v); [RED, INK, BLUE, GOLD] = prima; return x; }; // una carta di un altro mazzo, per l'anteprima
+  return { defs, PIP, backs, prova };
 })();
