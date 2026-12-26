@@ -42,6 +42,29 @@
   const REACT = ['😂', '😮', '👏', '😡', '🤔', '😭', '🍀', '❤️', 'Bella mossa!', 'Dai, muoviti!', 'Che fortuna!', 'Ci sono quasi!', 'Uffa!', 'Ti ho visto!'];
   const flat = () => innerWidth > innerHeight && innerHeight <= 520; // telefono girato
   const bend = (i, n, w, wide) => { const k = i - (n - 1) / 2, a = wide === 2 ? 1.1 : wide ? 1.7 : 2.6; return `--r:${(k * a).toFixed(2)}deg;--y:${(k * k * w * (wide === 2 ? .004 : wide ? .0085 : .016)).toFixed(1)}px`; }; // ventaglio
+  const messy = c => { const a = (c * 7919 + 13) % 1000, b = (c * 104729 + 7) % 1000; return `style="transform:translate(${((b % 17 - 8) * 1.3).toFixed(1)}%,${((a % 11 - 5) * 1.1).toFixed(1)}%) rotate(${((a % 27 - 13) * 1.1).toFixed(1)}deg)"`; }; // ogni scarto cade storto a modo suo, sempre uguale
+  // Combinazioni piu' grandi possibile nello spazio di ogni giocatore; tall = altezza disponibile
+  function fit(box, tall, top, least) {
+    const L = [...box.querySelectorAll('.meld')], room = box.clientWidth, n = L.map(e => e.children.length); if (!L.length) return 0;
+    for (let m = top; ; m = Math.max(least, m - .05)) {
+      const s = n.map(k => Math.min(24 * m, (room - 6 - 31 * m) / (k - 1))); let x = 0, rows = 1;
+      s.forEach((q, i) => { const w = 6 + 31 * m + q * (n[i] - 1); if (x && x + w > room + .5) { rows++; x = 0; } x += w + 5; });
+      const h = rows * (44 * m + 6) + (rows - 1) * 5;
+      if (m <= least || h <= tall && s.every(q => q >= 19 * m)) { box.style.setProperty('--m', m.toFixed(2)); L.forEach((e, i) => e.style.setProperty('--s', s[i] + 'px')); return h; }
+    }
+  }
+  function fitAll() {
+    const g = $('.giro'); if (!g) return;
+    const t = $('.table'), my = $('.mio .melds'), S = [...t.querySelectorAll('.melds')], big = innerHeight > 850 && innerWidth > 700;
+    if (my) fit(my, big ? 100 : 72, big ? 2 : 1.45, 1);
+    if (!S.length) return;
+    const cols = +t.dataset.cols, rows = Math.ceil(t.querySelectorAll('.seat').length / cols), chip = $('.opp').offsetHeight;
+    for (let pw = parseFloat(g.style.getPropertyValue('--pw')); ; pw -= 6) { // se non ci sta, cedono un po' di spazio mazzo e scarti
+      const tall = (t.clientHeight - 12 - (rows - 1) * 6) / rows - chip - 11, over = S.map(b => fit(b, tall, big ? 2 : 1.6, .8)).some(h => h > tall + 1);
+      if (!over || pw < 64) break;
+      g.style.setProperty('--pw', pw - 6 + 'px');
+    }
+  }
   const meldHTML = (m, track) => m.cards.map((c, i) => mini(c, m, i, track)).join('');
   function toast(t, ms = 2400) { const e = $('#toast'); e.textContent = t; e.classList.add('s'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('s'), ms); }
 
@@ -91,14 +114,14 @@
     const rect = s => $(s)?.getBoundingClientRect(), stock = rect('.stock'), back = `<div class="card back d${deck(G.stock[G.stock.length - 1])}"></div>`;
     if (f?.deal) { // distribuzione: una carta a testa, a giro
       const cards = [...document.querySelectorAll('.hc')];
-      cards.forEach((e, i) => { const r = e.getBoundingClientRect(); fly(back, stock, r, 50, e.clientWidth || r.width, i * 85, 380); hide(e, i * 85 + 360); });
-      [...document.querySelectorAll('.opp:not(.out)')].forEach((o, k) => { for (let i = 0; i < 13; i += 2) fly(back, stock, o.getBoundingClientRect(), 50, 24, i * 85 + 20 + k * 14, 380); });
+      cards.forEach((e, i) => { const r = e.getBoundingClientRect(); fly(back, stock, r, stock?.width, e.clientWidth || r.width, i * 85, 380); hide(e, i * 85 + 360); });
+      [...document.querySelectorAll('.opp:not(.out)')].forEach((o, k) => { for (let i = 0; i < 13; i += 2) fly(back, stock, o.getBoundingClientRect(), stock?.width, 24, i * 85 + 20 + k * 14, 380); });
       return;
     }
     if (!was) return;
     const k = f?.e?.k, chip = f?.other ? from.p : null;
-    if (chip && k === 'draw') fly(back, from.stock, chip, 60, 24, 0, 520);
-    if (chip && k === 'take') fly(card(f.e.c), from.disc, chip, 60, 24, 0, 560);
+    if (chip && k === 'draw') fly(back, from.stock, chip, from.stock?.width, 24, 0, 560);
+    if (chip && k === 'take') fly(card(f.e.c), from.disc, chip, from.stock?.width, 24, 0, 600);
     document.querySelectorAll('.game [data-c]').forEach(e => {
       const n = e.getBoundingClientRect(), mineCard = e.classList.contains('hc'), o = old.get(e.dataset.c) || (mineCard ? from.stock : null);
       if (!o) { if (chip && +e.dataset.c === f.e.c) { fly(card(f.e.c), chip, n, 24, n.width, 0, 520); hide(e, 500); } return; }
@@ -201,15 +224,28 @@
     document.title = turn ? 'Tocca a te! Scala 40' : 'Dal Colorato, Scala 40';
     const talk = net ? `<button data-a="chat" aria-label="Chat">${ICON}${badge()}</button><button data-a="smile" aria-label="Reazioni">${FACE}</button>` : '';
     const sum = staged.reduce((t, g) => t + M.value(M.options(g.cards)[g.i]), 0);
-    app.innerHTML = `<div class="game"><div class="top"><div class="opps">${others.map(o => `<div class="opp ${o === cur() && G.phase === 'play' ? 'now' : ''} ${o.out ? 'out' : ''}" data-p="${esc(o.id)}"><b>${esc(o.name)}</b><span title="Carte in mano e punti">${o.out ? 'eliminato' : `<i></i>${G.hands[o.id].length} · ${o.score} pt${o.opened ? '<em class="ap" title="Ha aperto"></em>' : ''}`}</span></div>`).join('')}</div>${wide ? talk : ''}<button data-a="menu" aria-label="Menu">☰</button></div>
-<div class="table">${G.table.length ? G.table.map((m, i) => `<div role="button" tabindex="0" class="meld ${can && p?.opened && one !== null && M.attach(m, one).length ? 'ok' : ''}" data-m="${i}">${meldHTML(m, true)}</div>`).join('') : '<div class="empty">Il tavolo è vuoto. Per aprire servono combinazioni da almeno 40 punti.</div>'}</div>
-<div class="mid"><button class="pile stock ${turn && !G.drawn ? 'hot' : ''}" data-a="draw" aria-label="Pesca dal mazzo"><div class="card back d${deck(G.stock[G.stock.length - 1])}"></div><span class="n">${G.stock.length}</span></button>
-<button class="pile disc ${turn && !G.drawn && p.opened || can && one !== null ? 'hot' : ''}" data-a="disc" aria-label="Scarti${top === undefined ? '' : ': ' + label(top)}">${under === undefined ? '' : `<div style="position:absolute;inset:0;transform:rotate(-7deg)">${card(under).replace(/data-c="\d+"/, '')}</div>`}${top === undefined ? '<div class="slot"></div>' : card(top, '', 'style="position:relative"')}</button>
-<div class="say">${good ? `<b class="yes">${title(good)}</b>${M.value(good)} punti: tocca Cala` : say(p, turn)}</div>${talk && !wide ? `<div class="talk">${talk}</div>` : ''}</div>
+    const chip = o => `<div class="opp ${o === cur() && G.phase === 'play' ? 'now' : ''} ${o.out ? 'out' : ''}" data-p="${esc(o.id)}"><b>${esc(o.name)}</b><span title="Carte in mano e punti">${o.out ? 'eliminato' : `<i></i>${G.hands[o.id].length} · ${o.score} pt${o.opened ? '<em class="ap" title="Ha aperto"></em>' : ''}`}</span></div>`;
+    const meld = (m, i) => `<div role="button" tabindex="0" class="meld ${can && p?.opened && one !== null && M.attach(m, one).length ? 'ok' : ''}" data-m="${i}">${meldHTML(m, true)}</div>`;
+    const empty = '<div class="empty">Il tavolo è vuoto. Per aprire servono combinazioni da almeno 40 punti.</div>', stock = `<button class="pile stock ${turn && !G.drawn ? 'hot' : ''}" data-a="draw" aria-label="Pesca dal mazzo"><div class="card back d${deck(G.stock[G.stock.length - 1])}"></div><span class="n">${G.stock.length}</span></button>`;
+    const disc = inner => `<button class="pile disc ${turn && !G.drawn && p.opened || can && one !== null ? 'hot' : ''}" data-a="disc" aria-label="Scarti${top === undefined ? '' : ': ' + label(top)}">${inner}</button>`, saying = `<div class="say">${good ? `<b class="yes">${title(good)}</b>${M.value(good)} punti: tocca Cala` : say(p, turn)}</div>`;
+    let table;
+    if (land) table = `<div class="game"><div class="top"><div class="opps">${others.map(chip).join('')}</div>${talk}<button data-a="menu" aria-label="Menu">☰</button></div>
+<div class="table">${G.table.map(meld).join('') || empty}</div>
+<div class="mid">${stock}${disc((under === undefined ? '' : `<div style="position:absolute;inset:0;transform:rotate(-7deg)">${card(under).replace(/data-c="\d+"/, '')}</div>`) + (top === undefined ? '<div class="slot"></div>' : card(top, '', 'style="position:relative"')))}${saying}</div>`;
+    else { // tutti intorno al tavolo: ognuno con le sue combinazioni sotto il nome, le mie davanti a me
+      const of = id => G.table.map((m, i) => (M.player(G, m.by) ? m.by : '') === id ? meld(m, i) : '').join(''), melds = x => x ? `<div class="melds">${x}</div>` : '', n = others.length, cols = innerWidth >= 760 ? Math.min(n, 5) : n < 3 ? n : n < 5 ? 2 : 3, loose = of(''), my = p ? of(p.id) : '';
+      const pw = Math.max(58, Math.min(innerWidth >= 760 ? 110 : 90, innerHeight * .118));
+      const heap = G.disc.slice(-7).map((c, i, L) => i === L.length - 1 ? card(c, '', messy(c)) : card(c, '', messy(c)).replace(/data-c="\d+"/, '')).join('');
+      table = `<div class="game giro" style="--pw:${pw}px"><div class="table ${n > cols && cols < 3 ? 'fitti' : ''}" data-cols="${cols}" style="--cols:${cols}">${others.map(o => `<div class="seat">${chip(o)}${melds(of(o.id))}</div>`).join('')}${loose ? `<div class="seat tutti">${melds(loose)}</div>` : ''}${G.table.length ? '' : empty}</div>
+<div class="mid">${stock}${disc(heap || '<div class="slot"></div>')}<div class="talk"><button data-a="menu" aria-label="Menu">☰</button>${talk}</div>${saying}</div>${my ? `<div class="seat mio">${melds(my)}</div>` : ''}`;
+    }
+    app.innerHTML = table + `
 <div class="low">${staged.length ? `<div class="stage"><div class="sum">Apertura<br>${sum} di 40</div>${staged.map((g, i) => `<button class="meld" data-g="${i}" aria-label="Rimetti in mano">${meldHTML(M.options(g.cards)[g.i], false)}</button>`).join('')}<button class="gold" data-a="open" ${sum < 40 ? 'disabled' : ''}>Apri</button></div>` : ''}${combs.length ? `<div class="combs"><span>In mano</span>${combs.map((m, i) => `<button class="g${i % 4}" data-comb="${m.cards}">${title(m)} · ${M.value(m)}</button>`).join('')}</div>` : ''}</div>
 <div class="hand" style="--w:${w}px;--lap:${lap}">${rows.map(r => `<div class="hrow">${r.map((c, i) => card(c, `hc ${sel.includes(c) ? 'sel' + (good ? ' yes' : '') : ''} ${c === fresh || c === G.must ? 'new' : ''} ${tint(c)}`, `role="button" tabindex="0" aria-label="${label(c)}" style="${bend(i, r.length, w, land ? 2 : wide)}"`, plus(c))).join('')}</div>`).join('')}</div>
 <div class="acts">${p && !p.out && G.phase === 'play' ? `<button data-a="sort">${byHand ? 'Riordina' : { comb: 'Per seme', suit: 'Per valore', rank: 'Per tris e scale' }[pref.sort]}</button>${G.snap && can && G.ev.k !== 'draw' && G.ev.k !== 'undo' || turn && G.must !== null ? '<button data-a="undo">Annulla</button>' : ''}<button data-a="meld" class="${can && M.options(sel).length ? 'main' : ''}" ${can && M.options(sel).length ? '' : 'disabled'}>Cala</button><button data-a="discard" class="${can && one !== null ? 'main' : ''}" ${can && one !== null ? '' : 'disabled'}>Scarta</button>` : ''}${G.phase !== 'play' ? '<button class="main" data-a="scores">Punteggi</button>' : ''}</div></div>`;
     if (scroll) $('.table').scrollTop = scroll;
+    fitAll();
+    if (!land && fx && ['open', 'meld', 'attach', 'swap'].includes(fx.e?.k)) ($('.game .mini.new') || $(`[data-p="${fx.e.p}"]`)?.parentNode.lastElementChild)?.scrollIntoView({ block: 'nearest' });
     animate(old, from, was);
     if (scroll === undefined && land) $('.table').scrollTop = 1e5;
     if (G.phase !== 'play' && sheet !== 'fine' + G.gid + G.round) { const k = sheet = 'fine' + G.gid + G.round; setTimeout(() => { if (sheet !== k) return; if ($('#sheet').dataset.k === 'chat') after = true; else scores(); }, window.SCALA_PASSO ?? 2300); }

@@ -19,7 +19,7 @@ const BASE = process.env.BASE || 'http://localhost:8123/', BROKER = process.env.
     if (a.k === 'draw') { await once(p, 'pesca'); await tap(p, '.stock'); } else if (a.k === 'take') await tap(p, '.disc');
     else if (a.k === 'undo') await tap(p, '[data-a=undo]');
     else if (a.k === 'discard') { await tapCard(p, a.c); await tap(p, '[data-a=discard]'); }
-    else if (a.k === 'attach') { await tapCard(p, a.c); await once(p, 'attacca'); await tap(p, `.table [data-m="${a.m}"]`); if (await p.locator('[data-pick]').count()) { await once(p, 'scelta'); await tap(p, `[data-pick="${a.i}"]`); } }
+    else if (a.k === 'attach') { await tapCard(p, a.c); await once(p, 'attacca'); await tap(p, `.game [data-m="${a.m}"]`); if (await p.locator('[data-pick]').count()) { await once(p, 'scelta'); await tap(p, `[data-pick="${a.i}"]`); } }
     else { for (const g of a.groups) { for (const c of g.cards) await tapCard(p, c); await tap(p, '[data-a=meld]'); if (await p.locator('[data-pick]').count()) await tap(p, '[data-pick="0"]'); } if (await p.locator('[data-a=open]').count()) { await once(p, 'apertura'); await tap(p, '[data-a=open]'); } }
     const after = (await state(p)).G.rev; assert(after > before, 'mossa non riuscita ' + JSON.stringify(a) + ' ' + await p.locator('#toast').textContent());
   }

@@ -115,7 +115,7 @@ const Motore = (() => {
         const ms = a.groups.map(g => options(g.cards)[g.i || 0] || err('Combinazione non valida')), v = ms.reduce((t, m) => t + value(m), 0);
         if (!p.opened && v < 40) err('Per aprire servono 40 punti, ne hai ' + v);
         room(ms.reduce((t, m) => t + m.cards.length, 0));
-        ms.forEach(m => m.cards.forEach(drop)); s.table.push(...ms);
+        ms.forEach(m => m.cards.forEach(drop)); s.table.push(...ms.map(m => ({ ...m, by: id }))); // by: chi l'ha calata
         s.ev = { k: p.opened ? 'meld' : 'open', p: id, v }; p.opened = true;
       } else if (a.k === 'attach') {
         if (!p.opened) err('Prima devi aprire con 40 punti');
