@@ -482,13 +482,16 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
   addEventListener('resize', () => { if (page === 'game') render(); });
   // App installata su Android: al primo tocco va a schermo intero, cosi' la barra di sistema (col colore fissato all'installazione) sparisce
   if (/Android/.test(navigator.userAgent)) document.addEventListener('click', () => {
-    if (!document.fullscreenElement && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => { });
+    // solo con le icone installate prima del manifest a schermo intero: la richiesta fa comparire l'avviso di Chrome, il manifest no
+    if (!document.fullscreenElement && matchMedia('(display-mode: standalone)').matches) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => { });
   });
   // Chrome a volte lascia una fascia nera all'altezza della fotocamera: ridichiarare viewport-fit gli fa rifare i conti
-  document.addEventListener('fullscreenchange', () => {
-    const v = $('meta[name=viewport]'), c = v.content; if (!document.fullscreenElement || !/viewport-fit=cover/.test(c)) return;
+  const rifai = () => {
+    const v = $('meta[name=viewport]'), c = v.content; if (!/viewport-fit=cover/.test(c)) return;
     v.content = c.replace('viewport-fit=cover', 'viewport-fit=auto'); setTimeout(() => { v.content = c; }, 60);
-  });
+  };
+  document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) rifai(); });
+  if (matchMedia('(display-mode: fullscreen)').matches) rifai();
   addEventListener('hashchange', () => location.reload());
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; if (page === 'home') render(); });
 
