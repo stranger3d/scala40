@@ -11,7 +11,7 @@
   if (!pref.v) { pref.v = 3; pref.sort = 'comb'; } // dalla versione 3 la mano parte ordinata per combinazioni
   for (const [k, v] of Object.entries({ felt: 0, back: 0, suono: 1, vibra: 1 })) if (!Number.isInteger(pref[k])) pref[k] = v;
   const FELT = [['#17503f', '#103c2f', '#b9d3c8'], ['#1d446e', '#132f4e', '#bccfe3'], ['#7d2632', '#5a1923', '#edc9cd'], ['#7d66ab', '#55437c', '#f7f3fe']];
-  function dress() { const f = FELT[pref.felt] || FELT[0]; ['felt', 'deep', 'soft'].forEach((k, i) => document.documentElement.style.setProperty('--' + k, f[i])); $('meta[name=theme-color]')?.setAttribute('content', f[0]); }
+  function dress() { const f = FELT[pref.felt] || FELT[0]; ['felt', 'deep', 'soft'].forEach((k, i) => document.documentElement.style.setProperty('--' + k, f[i])); $('meta[name=theme-color]')?.setAttribute('content', f[0]); $('link[rel=manifest]')?.setAttribute('href', pref.felt ? `manifest-${pref.felt}.webmanifest` : 'manifest.webmanifest'); } // nell'app installata Android colora la barra in basso dal manifest, non dalla pagina
   dress();
   const deck = c => pref.back ? pref.back - 1 : c > 53 ? 1 : 0; // 0 = due mazzi, blu e rosso
   let audio = null; // il suono si puo' usare solo dopo il primo tocco
