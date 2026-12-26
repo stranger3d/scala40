@@ -9,7 +9,7 @@ A.deepEqual(vals(c('c', 1), c('q', 1), c('f', 1)), [33]);
 A.deepEqual(vals(c('c', 1), c('c', 1, 1), c('f', 1)), []);
 A.deepEqual(vals(c('c', 5), c('c', 6), J), [18, 15]);
 A.deepEqual(vals(c('c', 5), c('c', 7), J), [18]);
-A.deepEqual(vals(c('c', 5), J, J2), []);
+A.deepEqual(vals(c('c', 5), J, J2), [15]); A.deepEqual(vals(c('c', 5), c('q', 5), J, J2), [20]); A.deepEqual(vals(c('c', 5), c('c', 6), J, J2), []); A.deepEqual(vals(J, J2, J + 54), []); A.deepEqual(vals(c('c', 5), J, J2, J + 54), []);
 A.deepEqual(vals(c('c', 12), c('c', 13), J), [31, 30]);
 A.deepEqual(vals(c('c', 7), c('q', 7), c('f', 7), c('p', 7), J), []);
 const seq = M.options([c('c', 5), c('c', 7), J])[0];
@@ -30,6 +30,31 @@ no(base([...fig]), { k: 'meld', groups: [{ cards: fig }] }, /scartare/);
 no(base([...fig, c('c', 2)], { turns: 0 }), { k: 'meld', groups: [{ cards: fig }] }, /primo giro/);
 s = M.act(base([...fig, c('c', 2)]), 'a', { k: 'meld', groups: [{ cards: fig }] }); s = M.act(s, 'a', { k: 'discard', c: c('c', 2) });
 A.equal(s.closer, 'a'); A.equal(s.gain.a, 0); A(s.gain.b > 0);
+// due jolly in un tris
+const due = M.options([c('c', 7), J, J2])[0];
+A.deepEqual(M.attach(due, c('q', 7)).map(o => o.got), [J, undefined]); A.equal(M.attach(due, J + 54).length, 0); A.equal(M.attach(set, J2).length, 1);
+s = M.act(base([...fig, c('c', 7), J, J2, c('c', 2)]), 'a', { k: 'meld', groups: [{ cards: fig }, { cards: [c('c', 7), J, J2] }] }); A.equal(s.table.length, 2);
+// chiusura automatica
+const chiude = (mine, x, extra, table = []) => { const b = base(mine.concat(x), extra), via = table.flatMap(m => m.cards); if (table.length) { b.stock = b.stock.filter(y => !via.includes(y)); b.hands.b = b.hands.b.filter(y => !via.includes(y)); b.disc = b.disc.filter(y => !via.includes(y)); b.table = table; } return M.close(b, 'a', x); };
+const x = c('c', 2), r = chiude([...fig, c('c', 7), J, J2], x); A.equal(r.closer, 'a'); A.equal(r.gain.a, 0); A.equal(r.table.length, 2); A.equal(r.disc.at(-1), x);
+A.equal(chiude([...fig, c('c', 9)], x), null); // avanza una carta
+A.equal(chiude([c('c', 7), J, J2], x), null); // 21 punti, non bastano per aprire
+A.equal(chiude(fig, x, { turns: 0 }), null); // primo giro
+A.equal(chiude([...fig, c('q', 5), c('q', 6), J, c('f', 9), c('p', 9, 1), J2], x).table.length, 3); // un jolly per combinazione
+const tav = [{ ...M.options([c('q', 5), c('q', 6), c('q', 7)])[0], by: 'b' }];
+A.equal(chiude([...fig, c('q', 9), c('q', 8)], x, {}, tav).closer, 'a'); // il resto si attacca, anche in catena
+A.equal(chiude([c('q', 9), c('q', 8)], x, {}, tav), null); // prima di aprire non si attacca e basta
+let lento = 0;
+for (let g = 0; g < 400; g++) { // mani costruite: combinazioni a caso piu' una carta, deve sempre chiudere
+  const d = M.shuffle([...Array(108).keys()]), L = []; let v = 0;
+  for (let k = 0; k < 9e3 && L.length < 10; k++) { const n = L.length === 9 ? 4 : 3 + k % 2, y = M.shuffle(d.filter(z => !L.includes(z))).slice(0, 1), a = y[0]; if (M.isJ(a)) continue;
+    const free = z => !L.includes(z) && !M.isJ(z), pick = (S, R) => [0, 1].map(e => e * 54 + S * 13 + (R - 1) % 13).find(free);
+    const G = k % 3 ? Array.from({ length: n }, (_, i) => M.rank(a) + i < 15 ? pick(M.suit(a), M.rank(a) + i) : undefined) : [0, 1, 2, 3].slice(0, n).map(S => pick(S, M.rank(a)));
+    if (G.includes(undefined)) continue; const jk = [52, 53, 106, 107].find(z => !L.includes(z)); if (k % 4 === 0 && jk) G[1] = jk; const o = M.options(G)[0]; if (o && L.length + G.length < 14) { L.push(...G); v += M.value(o); } }
+  const z = d.find(q => !L.includes(q) && !M.isJ(q)); if (v < 40) continue;
+  const t = Date.now(), f = chiude(M.shuffle(L), z); lento = Math.max(lento, Date.now() - t); A(f && f.closer === 'a' && M.valid(f), L.join());
+}
+console.log('chiusura automatica ok, piu\' lenta', lento, 'ms');
 // partite intere
 const N = +process.argv[2] || 300, st = { hands: 0, turns: 0, noclose: 0, max: 0, open: 0, k: {} };
 for (let g = 0; g < N; g++) {
@@ -39,7 +64,7 @@ for (let g = 0; g < N; g++) {
     const id = s.players[s.turn].id, t = Date.now(), a = M.bot(s, id); st.max = Math.max(st.max, Date.now() - t); st.k[a.k] = (st.k[a.k] || 0) + 1;
     s = M.act(s, id, a); if (s.ev.k === 'discard') st.turns++;
     if (!M.valid(s)) throw Error('stato non valido');
-    for (const m of s.table) { A(m.cards.length >= 3 && m.cards.filter(M.isJ).length < 2); A(M.options(m.cards).some(o => o.t === m.t && o.lo === m.lo) || m.cards.length === 14, JSON.stringify(m)); }
+    for (const m of s.table) { A(m.cards.length >= 3 && m.cards.filter(M.isJ).length < (m.t === 'set' ? 3 : 2)); A(M.options(m.cards).some(o => o.t === m.t && o.lo === m.lo) || m.cards.length === 14, JSON.stringify(m)); }
     if (++steps > 5000) { console.log('mano infinita', n, JSON.stringify(s)); process.exit(1); }
   }
   st.hands++; A(s.winner); if (s.closer === null) st.noclose++;

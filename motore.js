@@ -22,10 +22,10 @@ const Motore = (() => {
   // Tutti i modi validi di leggere un gruppo di carte, dal valore piu' alto.
   function options(cards) {
     const n = cards.length, jk = cards.filter(isJ), nat = cards.filter(c => !isJ(c)), out = [];
-    if (n < 3 || jk.length > 1) return out;
+    if (n < 3 || jk.length > 2 || !nat.length) return out; // due jolly solo in un tris o in un poker, uno solo in una scala
     if (n < 5 && nat.every(c => rank(c) === rank(nat[0])) && new Set(nat.map(suit)).size === nat.length)
       out.push({ t: 'set', r: rank(nat[0]), cards: [...nat].sort((a, b) => suit(a) - suit(b)).concat(jk) });
-    if (nat.every(c => suit(c) === suit(nat[0]))) for (const ace of [14, 1]) {
+    if (jk.length < 2 && nat.every(c => suit(c) === suit(nat[0]))) for (const ace of [14, 1]) {
       const v = c => rank(c) === 1 ? ace : rank(c), s = [...nat].sort((a, b) => v(a) - v(b));
       if (ace === 1 && !nat.some(c => rank(c) === 1)) continue;
       if (new Set(s.map(v)).size < s.length) continue;
@@ -43,9 +43,9 @@ const Motore = (() => {
   function attach(m, c) {
     const out = [], ji = m.cards.findIndex(isJ), add = (cards, extra) => out.push({ m: { ...m, cards, ...extra } });
     if (m.t === 'set') {
-      const fits = isJ(c) ? ji < 0 : rank(c) === m.r && !m.cards.some(x => !isJ(x) && suit(x) === suit(c));
+      const fits = isJ(c) ? m.cards.filter(isJ).length < 2 : rank(c) === m.r && !m.cards.some(x => !isJ(x) && suit(x) === suit(c));
       if (!fits) return out;
-      if (ji >= 0) out.push({ m: { ...m, cards: m.cards.map((x, i) => i === ji ? c : x) }, got: m.cards[ji] });
+      if (ji >= 0 && !isJ(c)) out.push({ m: { ...m, cards: m.cards.map((x, i) => i === ji ? c : x) }, got: m.cards[ji] });
       if (m.cards.length < 4) add([...m.cards, c]);
       return out;
     }
@@ -156,7 +156,7 @@ const Motore = (() => {
 
   /* ---------- Avversari guidati dal computer: vedono solo le proprie carte e il tavolo ---------- */
   function melds(cards) { // tutte le combinazioni possibili, come maschere di bit
-    const at = {}, j = cards.findIndex(isJ), out = new Map();
+    const at = {}, js = cards.map((c, i) => isJ(c) ? i : -1).filter(i => i >= 0), out = new Map();
     cards.forEach((c, i) => { if (!isJ(c)) (at[suit(c) + '-' + rank(c)] ||= []).push(i); });
     const get = (s, r) => at[s + '-' + (r === 14 ? 1 : r)] || [];
     const add = ix => { const m = ix.reduce((a, i) => a | 1 << i, 0); if (!out.has(m)) { const o = options(ix.map(i => cards[i]))[0]; if (o) out.set(m, { m, v: value(o), cards: o.cards }); } };
@@ -165,17 +165,18 @@ const Motore = (() => {
         if (ix.length > 2) add(ix);
         if (r > 14 || ix.length > 4) return;
         for (const i of get(s, r)) if (!ix.includes(i)) go(r + 1, [...ix, i], usedJ);
-        if (!usedJ && j >= 0) go(r + 1, [...ix, j], true);
+        if (!usedJ) for (const j of js) go(r + 1, [...ix, j], true);
       };
       go(lo, [], false);
     }
     for (let r = 1; r < 14; r++) {
-      const go = (s, ix, usedJ) => {
+      const go = (s, ix) => {
+        if (s < 4) { go(s + 1, ix); for (const i of get(s, r)) go(s + 1, [...ix, i]); return; }
+        if (!ix.length) return;
         if (ix.length > 2) add(ix);
-        if (s < 4) { go(s + 1, ix, usedJ); for (const i of get(s, r)) go(s + 1, [...ix, i], usedJ); }
-        else if (!usedJ && j >= 0 && ix.length > 1 && ix.length < 4) go(4, [...ix, j], true);
+        js.forEach((a, k) => { if (ix.length < 4) add([...ix, a]); if (ix.length < 3) js.slice(k + 1).forEach(b => add([...ix, a, b])); });
       };
-      go(0, [], false);
+      go(0, []);
     }
     return [...out.values()];
   }
@@ -198,6 +199,28 @@ const Motore = (() => {
     b = { v: -1, g: [] };
     cards.forEach((_, i) => { const x = solve(cards.filter((_, k) => k !== i), weight); while (cards.length - n(x) < left) x.v -= x.g.pop().v; if (x.v > b.v) b = x; });
     return b;
+  }
+  // Chiusura in un colpo: se scartando c tutto il resto si puo' calare o attaccare, restituisce lo stato a mano chiusa, altrimenti null
+  function close(s, id, c) {
+    const p = player(s, id), rest = s.hands[id].filter(x => x !== c); if (!s.drawn || !p.turns || !rest.length || rest.length === s.hands[id].length) return null;
+    const place = (table, L) => { // attacca al tavolo piu' carte possibile, i jolly per ultimi
+      let left = [...L].sort((a, b) => isJ(a) - isJ(b)); const T = [...table], moves = [];
+      for (let ok = true; ok;) { ok = false; for (const x of left) { for (let m = 0; m < T.length && !ok; m++) { const i = attach(T[m], x).findIndex(o => o.got === undefined); if (i >= 0) { T[m] = attach(T[m], x)[i].m; moves.push({ k: 'attach', m, c: x, i }); left = left.filter(y => y !== x); ok = true; } } if (ok) break; } }
+      return { left, moves };
+    };
+    const far = place(s.table, rest).left, loose = rest.map(x => isJ(x) || !far.includes(x)), ms = melds(rest), by = rest.map((_, i) => ms.filter(x => (x.m & -x.m) === 1 << i)), seen = new Set();
+    const go = (i, used, out, g, v) => { // ogni carta o sta in una combinazione o si attacca al tavolo
+      if (i === rest.length) {
+        if (!p.opened && v < 40) return null;
+        const a = place(s.table, out); if (a.left.length) return null;
+        try { let n = s; if (g.length) n = act(n, id, { k: 'meld', groups: g.map(x => ({ cards: x.cards })) }); for (const m of a.moves) n = act(n, id, m); return act(n, id, { k: 'discard', c }); } catch (e) { return null; }
+      }
+      if (used >> i & 1) return go(i + 1, used, out, g, v);
+      const k = [i, used, out, p.opened ? 0 : v].join(); if (seen.has(k)) return null; seen.add(k);
+      for (const x of by[i]) if (!(x.m & used)) { const n = go(i + 1, used | x.m, out, [...g, x], v + x.v); if (n) return n; }
+      return loose[i] ? go(i + 1, used | 1 << i, [...out, rest[i]], g, v) : null;
+    };
+    return go(0, 0, [], [], 0);
   }
   function use(s, id, c) { // la mossa che cala subito la carta c, se esiste
     const hand = s.hands[id], left = minLeft(player(s, id));
@@ -259,6 +282,6 @@ const Motore = (() => {
     return out;
   }
   const combos = cards => solve([...cards].sort((a, b) => a - b), 'hand').g.map(g => options(g.cards)[0]); // le combinazioni gia' pronte in mano
-  return { almost, combos, isJ, suit, rank, SUITS, RANKS, points, options, value, attach, newGame, deal, act, bot, valid, canDiscard, player, shuffle, minLeft };
+  return { almost, combos, isJ, suit, rank, SUITS, RANKS, points, options, value, attach, newGame, deal, act, close, bot, valid, canDiscard, player, shuffle, minLeft };
 })();
 if (typeof module !== 'undefined') module.exports = Motore;
