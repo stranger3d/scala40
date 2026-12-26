@@ -34,7 +34,7 @@
     [[660, 0], [880, .14]].forEach(([f, d]) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + d; o.frequency.value = f; o.type = 'triangle'; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .3); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .32); });
   }
   let byHand = false; // carte spostate a mano: non riordinare da solo
-  let G = null, net = null, sel = [], staged = [], order = [], fresh = null, sheet = '', drag = null, late = false, timer, driver = '', seen = '', ask = null, page = 'home';
+  let G = null, net = null, sel = [], staged = [], order = [], fresh = null, sheet = '', drag = null, late = false, timer, seen = '', ask = null, page = 'home';
   $('#defs').innerHTML = Carte.defs(pref.veste);
   document.head.append(Object.assign(document.createElement('style'), { textContent: Carte.backs.map((L, v) => L.map((u, i) => `[data-veste="${v}"] .back.d${i}{background-image:${u}}`).join('')).join('') }));
 
@@ -214,7 +214,7 @@
     if (!G || G.phase !== 'play' || !cur().bot) return;
     let who = me.id;
     if (net) { for (let i = 1; i <= G.players.length; i++) { const p = G.players[(G.turn + i) % G.players.length]; if (!p.bot) { who = p.id; break; } } }
-    if (who !== me.id && driver !== G.gid + '-' + cur().id) return;
+    if (who !== me.id) return;
     timer = setTimeout(() => {
       if (!G || G.phase !== 'play' || !cur().bot) return;
       if (net && !net.live()) return drive();
@@ -272,7 +272,7 @@
     if (net && !net.live()) return '<b>Mi collego…</b>Un attimo';
     if (G.phase !== 'play') return '<b>Mano finita</b>';
     if (p?.bot) return '<b>Gioca il computer per te</b><button class="gold" data-a="back">Riprendi</button>';
-    if (!turn) return `<b>Tocca a ${esc(cur().name)}</b>` + (net && !cur().bot && p ? '<button data-a="sub" style="min-height:36px;font-size:14px;padding:0 12px;margin-top:4px">Non c\'è? Fai giocare il computer</button>' : p?.out ? 'Sei fuori: guardi la partita' : 'Intanto ordina le tue carte');
+    if (!turn) return `<b>Tocca a ${esc(cur().name)}</b>` + (p?.out ? 'Sei fuori: guardi la partita' : 'Intanto ordina le tue carte');
     if (!G.drawn) return '<b>Tocca a te: pesca</b>' + (p.opened ? 'Dal mazzo o lo scarto' : 'Tocca il mazzo');
     if (G.must !== null) return `<b>Cala la carta presa</b>${label(G.must)}`;
     return p.opened ? '<b>Cala o attacca</b>Poi scarta una carta' : '<b>Prepara i 40 punti</b>Oppure scarta una carta';
@@ -395,9 +395,6 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
     disc: () => { if (myTurn() && G.drawn && sel.length === 1) doDiscard(sel[0]); else if (!myTurn()) toast('Non è il tuo turno'); else if (G.drawn) toast('Scegli la carta da scartare'); else play({ k: 'take' }); },
     meld: doMeld, open: () => { play({ k: 'meld', groups: staged }); }, discard: () => doDiscard(sel[0]), undo: () => { sel = []; play({ k: 'undo' }); },
     sort: () => { if (!byHand) pref.sort = { comb: 'suit', suit: 'rank', rank: 'comb' }[pref.sort]; byHand = false; store('pref', pref); order = sorted(hand(), pref.sort); render(); },
-    sub: () => { // il computer sostituisce chi non c'e' finche' non torna
-      const s = JSON.parse(JSON.stringify(G)); s.players[s.turn].bot = true; s.rev++; s.ev = { k: 'sub', p: me.id }; driver = s.gid + '-' + cur().id; commit(s);
-    },
     back: () => { torno = Date.now() + 8000; comeBack(); }
   };
 
@@ -423,7 +420,7 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
   });
   const toggle = c => { sel = sel.includes(c) ? sel.filter(x => x !== c) : [...sel, c]; render(); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key !== 'Enter' && e.key !== ' ') return; const t = e.target; if (t.id === 'name') return e.key === 'Enter' ? $('[data-a=join],[data-a=solo]')?.click() : undefined; if (t.id === 'code') return e.key === 'Enter' ? A.enter() : undefined; if (t.id === 'msg') return e.key === 'Enter' ? A.send() : undefined; if (t.classList?.contains('hc')) { e.preventDefault(); toggle(+t.dataset.c); } else if (t.dataset?.m) t.click(); });
-  app.addEventListener('pointerdown', e => { const t = e.target.closest('.hc'); if (!t || drag || e.button) return; drag = { t, id: e.pointerId, c: +t.dataset.c, x: e.clientX, y: e.clientY, on: false }; t.setPointerCapture(e.pointerId); });
+  app.addEventListener('pointerdown', e => { const t = e.target.closest('.hc'); if (!t || drag || e.button) return; drag = { t, id: e.pointerId, c: +t.dataset.c, x: e.clientX, y: e.clientY, at: e.timeStamp, on: false }; t.setPointerCapture(e.pointerId); });
   app.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.on && Math.hypot(dx, dy) < 9) return;
@@ -432,7 +429,7 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
   function drop(e) {
     if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; late = false;
     if (e.type === 'pointercancel') return render();
-    if (!d.on) return toggle(d.c);
+    if (!d.on || e.timeStamp - d.at < 400 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 16) return toggle(d.c); // un dito che scivola appena resta un tocco
     const at = document.elementsFromPoint(e.clientX, e.clientY), m = at.find(x => x.dataset?.m), h = $('.hand').getBoundingClientRect();
     if (at.some(x => x.classList?.contains('disc'))) doDiscard(d.c);
     else if (m) doAttach(+m.dataset.m, [d.c]);

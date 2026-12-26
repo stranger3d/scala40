@@ -14,7 +14,7 @@ const BASE = process.env.BASE || 'http://localhost:8123/', BROKER = process.env.
   const tap = (p, s) => p.locator(s).first().click({ timeout: 5000 });
   const punto = (p, c) => p.locator(`.hc[data-c="${c}"]`).evaluate(e => { const r = e.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(e).transform), x = -e.clientWidth / 2 + 10, y = -e.clientWidth * .7 + 14; return { x: r.x + r.width / 2 + m.a * x + m.c * y, y: r.y + r.height / 2 + m.b * x + m.d * y }; }); // angolo col numero, anche a carta inclinata
   const tapCard = async (p, c) => { const q = await punto(p, c); await p.mouse.click(q.x, q.y); };
-  const quadro = p => p.evaluate(() => ({ scelte: [...document.querySelectorAll('.hc.sel')].map(e => +e.dataset.c), mano: [...document.querySelectorAll('.hc')].map(e => { const r = e.getBoundingClientRect(); return [+e.dataset.c, Math.round(r.x), Math.round(r.y)]; }), scritta: document.querySelector('.say')?.textContent, avviso: document.querySelector('#toast').textContent, foglio: document.querySelector('#sheet').dataset.k })); // per capire una scelta andata storta
+  const quadro = p => p.evaluate(() => ({ scelte: [...document.querySelectorAll('.hc.sel')].map(e => +e.dataset.c), mano: [...document.querySelectorAll('.hc')].map(e => { const r = e.getBoundingClientRect(); return [+e.dataset.c, Math.round(r.x), Math.round(r.y)]; }), scritta: document.querySelector('.say')?.textContent, avviso: document.querySelector('#toast').textContent, riordino: document.querySelector('[data-a=sort]')?.textContent, foglio: document.querySelector('#sheet').dataset.k })); // per capire una scelta andata storta
   async function turn(p) { // una mossa, scelta dal motore ma eseguita con i tocchi
     const a = await p.evaluate(() => { dispatchEvent(new Event('scala-stato')); const { G, me } = SCALA; return Motore.bot(G, me.id); }), before = (await state(p)).G.rev;
     if (a.k === 'draw') { await once(p, 'pesca'); await tap(p, '.stock'); } else if (a.k === 'take') await tap(p, '.disc');
@@ -56,10 +56,8 @@ const BASE = process.env.BASE || 'http://localhost:8123/', BROKER = process.env.
       await tap(ps[1], '[data-a=next]'); await ps[0].waitForFunction(() => document.querySelector('.game') && document.querySelector('#sheet').hidden);
       await ps[1].reload(); await ps[1].waitForSelector('.game'); await ps[1].waitForTimeout(2500); // ricarica a partita in corso
       const s = await Promise.all(ps.map(state)); assert(new Set(s.map(x => x.G.rev)).size === 1);
-      // chi se ne va viene sostituito dal computer e poi rientra
-      const t = s[0].G.turn, idx = s.findIndex(x => x.me.id === s[0].G.players[t].id), other = ps[(idx + 1) % N];
-      await tap(other, '[data-a=sub]'); await ps[idx].waitForSelector('[data-a=back]'); await tap(ps[idx], '[data-a=back]'); let a; for (let i = 0; i < 40 && (!a || a.G.players[t].bot); i++) { await other.waitForTimeout(250); a = await state(other); } // il server pubblico può metterci qualche secondo
-      assert(!a.G.players[t].bot, 'il rientro non arriva'); const e = await playAll(ps, 1); console.log('ricarica, sostituzione e rientro ok');
+      for (const q of ps) assert.equal(await q.locator('[data-a=sub]').count(), 0);
+      const e = await playAll(ps, 1); console.log('ricarica ok');
     }
     // avviso di turno, reazioni, classifica, impostazioni
     assert(await ps[0].evaluate(() => window.VIBRA) > 3, 'nessun avviso di turno');
