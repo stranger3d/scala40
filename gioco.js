@@ -8,6 +8,8 @@
   const BOTS = ['Ada', 'Bruno', 'Carla', 'Dino', 'Elsa'];
   const me = store('io') || { id: Math.random().toString(36).slice(2, 12), name: '' }; store('io', me);
   const pref = store('pref') || { n: 2, limit: 101 };
+  if (!pref.v) { pref.v = 3; pref.sort = 'comb'; } // dalla versione 3 la mano parte ordinata per combinazioni
+  let byHand = false; // carte spostate a mano: non riordinare da solo
   let G = null, net = null, sel = [], staged = [], order = [], fresh = null, sheet = '', drag = null, late = false, timer, driver = '', seen = '', ask = null, page = 'home';
   $('#defs').innerHTML = Carte.defs();
   document.head.append(Object.assign(document.createElement('style'), { textContent: Carte.backUrls.map((u, i) => `.back.d${i}{background-image:${u}}`).join('') }));
@@ -25,7 +27,7 @@
   const title = m => m.t === 'seq' ? 'Scala di ' + M.SUITS[m.s] : (m.cards.length > 3 ? 'Poker di ' : 'Tris di ') + MANY[m.r];
   const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg>';
   const flat = () => innerWidth > innerHeight && innerHeight <= 520; // telefono girato
-  const bend = (i, n, w, wide) => { const k = i - (n - 1) / 2, a = wide ? 1.7 : 2.6; return `--r:${(k * a).toFixed(2)}deg;--y:${(k * k * w * (wide ? .0085 : .016)).toFixed(1)}px`; }; // ventaglio
+  const bend = (i, n, w, wide) => { const k = i - (n - 1) / 2, a = wide === 2 ? 1.1 : wide ? 1.7 : 2.6; return `--r:${(k * a).toFixed(2)}deg;--y:${(k * k * w * (wide === 2 ? .004 : wide ? .0085 : .016)).toFixed(1)}px`; }; // ventaglio
   const meldHTML = (m, track) => m.cards.map((c, i) => mini(c, m, i, track)).join('');
   function toast(t, ms = 2400) { const e = $('#toast'); e.textContent = t; e.classList.add('s'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('s'), ms); }
 
@@ -39,9 +41,9 @@
   }
   function setG(s) {
     const old = G; G = s; store(ROOM ? 'stanza-' + ROOM : 'solo', s);
-    if (!old || old.gid !== s.gid || old.round !== s.round) { sel = []; staged = []; order = []; fresh = null; sheet = ''; }
+    if (!old || old.gid !== s.gid || old.round !== s.round) { sel = []; staged = []; order = []; fresh = null; sheet = ''; byHand = false; }
     const h = hand(), known = order.filter(c => h.includes(c)), add = h.filter(c => !known.includes(c));
-    order = known.length ? [...known, ...add] : sorted(h, pref.sort || 'suit');
+    order = known.length && (byHand || pref.sort !== 'comb') ? [...known, ...add] : sorted(h, pref.sort);
     if (known.length && add.length === 1) fresh = add[0];
     if (s.phase !== 'play' || s.players[s.turn].id !== me.id) fresh = null;
     sel = sel.filter(c => h.includes(c)); staged = staged.filter(g => g.cards.every(c => h.includes(c)));
@@ -131,6 +133,7 @@
     }, window.SCALA_PASSO ?? (G.ev?.k === 'deal' ? 1900 : G.ev?.k === 'open' || G.ev?.k === 'meld' ? 2100 : G.drawn ? 850 : 1000));
   }
   function sorted(h, how) {
+    if (how === 'comb') { const g = M.combos(h).flatMap(m => m.cards); return [...g, ...sorted(h.filter(c => !g.includes(c)), 'suit')]; }
     const v = c => M.isJ(c) ? 99 : M.rank(c) === 1 ? 14 : M.rank(c), s = c => M.isJ(c) ? 9 : [0, 2, 1, 3][M.suit(c)];
     return [...h].sort((a, b) => how === 'suit' ? s(a) - s(b) || v(a) - v(b) || a - b : v(a) - v(b) || s(a) - s(b) || a - b);
   }
@@ -145,16 +148,17 @@
     const one = sel.length === 1 ? sel[0] : null, can = turn && !!G.drawn;
     const others = G.players.slice(G.players.indexOf(p) + 1).concat(G.players.slice(0, Math.max(0, G.players.indexOf(p))));
     const land = flat(), good = can ? M.options(sel)[0] : null, wide = innerWidth >= 760 || land, rows = wide || h.length < 7 ? [h] : [h.slice(0, Math.ceil(h.length / 2)), h.slice(Math.ceil(h.length / 2))];
-    const w = land ? Math.min(82, (innerWidth - 24) / 8.8) : wide ? Math.min(100, (Math.min(innerWidth, 1100) - 24) / 8.4) : Math.min(84, (innerWidth - 18) / 5.5), lap = wide ? .43 : .29;
+    const w = land ? Math.min(82, (innerWidth - 24) / 8.8, innerHeight * .2) : wide ? Math.min(100, (Math.min(innerWidth, 1100) - 24) / 8.4) : Math.min(84, (innerWidth - 18) / 5.5), lap = wide ? .43 : .29;
+    const combs = p && !p.out && G.phase === 'play' ? M.combos(h) : [], tint = c => { const i = combs.findIndex(m => m.cards.includes(c)); return i < 0 ? '' : 'g' + i % 4; };
     const sum = staged.reduce((t, g) => t + M.value(M.options(g.cards)[g.i]), 0);
     app.innerHTML = `<div class="game"><div class="top"><div class="opps">${others.map(o => `<div class="opp ${o === cur() && G.phase === 'play' ? 'now' : ''} ${o.out ? 'out' : ''}" data-p="${esc(o.id)}"><b>${esc(o.name)}</b><span title="Carte in mano e punti">${o.out ? 'eliminato' : `<i></i>${G.hands[o.id].length} · ${o.score} pt${o.opened ? '<em class="ap" title="Ha aperto"></em>' : ''}`}</span></div>`).join('')}</div>${net ? `<button data-a="chat" aria-label="Chat">${ICON}${badge()}</button>` : ''}<button data-a="menu" aria-label="Menu">☰</button></div>
 <div class="table">${G.table.length ? G.table.map((m, i) => `<div role="button" tabindex="0" class="meld ${can && p?.opened && one !== null && M.attach(m, one).length ? 'ok' : ''}" data-m="${i}">${meldHTML(m, true)}</div>`).join('') : '<div class="empty">Il tavolo è vuoto. Per aprire servono combinazioni da almeno 40 punti.</div>'}</div>
 <div class="mid"><button class="pile stock ${turn && !G.drawn ? 'hot' : ''}" data-a="draw" aria-label="Pesca dal mazzo"><div class="card back d${G.stock[G.stock.length - 1] > 53 ? 1 : 0}"></div><span class="n">${G.stock.length}</span></button>
 <button class="pile disc ${turn && !G.drawn && p.opened || can && one !== null ? 'hot' : ''}" data-a="disc" aria-label="Scarti${top === undefined ? '' : ': ' + label(top)}">${under === undefined ? '' : `<div style="position:absolute;inset:0;transform:rotate(-7deg)">${card(under).replace(/data-c="\d+"/, '')}</div>`}${top === undefined ? '<div class="slot"></div>' : card(top, '', 'style="position:relative"')}</button>
 <div class="say">${good ? `<b class="yes">${title(good)}</b>${M.value(good)} punti: tocca Cala` : say(p, turn)}</div></div>
-${staged.length ? `<div class="stage"><div class="sum">Apertura<br>${sum} di 40</div>${staged.map((g, i) => `<button class="meld" data-g="${i}" aria-label="Rimetti in mano">${meldHTML(M.options(g.cards)[g.i], false)}</button>`).join('')}<button class="gold" data-a="open" ${sum < 40 ? 'disabled' : ''}>Apri</button></div>` : ''}
-<div class="hand" style="--w:${w}px;--lap:${lap}">${rows.map(r => `<div class="hrow">${r.map((c, i) => card(c, `hc ${sel.includes(c) ? 'sel' + (good ? ' yes' : '') : ''} ${c === fresh || c === G.must ? 'new' : ''}`, `role="button" tabindex="0" aria-label="${label(c)}" style="${bend(i, r.length, w, wide)}"`)).join('')}</div>`).join('')}</div>
-<div class="acts">${p && !p.out && G.phase === 'play' ? `<button data-a="sort">${pref.sort === 'rank' ? 'Per seme' : 'Per valore'}</button>${G.snap && can && G.ev.k !== 'draw' && G.ev.k !== 'undo' || turn && G.must !== null ? '<button data-a="undo">Annulla</button>' : ''}<button data-a="meld" class="${can && M.options(sel).length ? 'main' : ''}" ${can && M.options(sel).length ? '' : 'disabled'}>Cala</button><button data-a="discard" class="${can && one !== null ? 'main' : ''}" ${can && one !== null ? '' : 'disabled'}>Scarta</button>` : ''}${G.phase !== 'play' ? '<button class="main" data-a="scores">Punteggi</button>' : ''}</div></div>`;
+<div class="low">${staged.length ? `<div class="stage"><div class="sum">Apertura<br>${sum} di 40</div>${staged.map((g, i) => `<button class="meld" data-g="${i}" aria-label="Rimetti in mano">${meldHTML(M.options(g.cards)[g.i], false)}</button>`).join('')}<button class="gold" data-a="open" ${sum < 40 ? 'disabled' : ''}>Apri</button></div>` : ''}${combs.length ? `<div class="combs"><span>In mano</span>${combs.map((m, i) => `<button class="g${i % 4}" data-comb="${m.cards}">${title(m)} · ${M.value(m)}</button>`).join('')}</div>` : ''}</div>
+<div class="hand" style="--w:${w}px;--lap:${lap}">${rows.map(r => `<div class="hrow">${r.map((c, i) => card(c, `hc ${sel.includes(c) ? 'sel' + (good ? ' yes' : '') : ''} ${c === fresh || c === G.must ? 'new' : ''} ${tint(c)}`, `role="button" tabindex="0" aria-label="${label(c)}" style="${bend(i, r.length, w, land ? 2 : wide)}"`)).join('')}</div>`).join('')}</div>
+<div class="acts">${p && !p.out && G.phase === 'play' ? `<button data-a="sort">${byHand ? 'Riordina' : { comb: 'Per seme', suit: 'Per valore', rank: 'Per tris e scale' }[pref.sort]}</button>${G.snap && can && G.ev.k !== 'draw' && G.ev.k !== 'undo' || turn && G.must !== null ? '<button data-a="undo">Annulla</button>' : ''}<button data-a="meld" class="${can && M.options(sel).length ? 'main' : ''}" ${can && M.options(sel).length ? '' : 'disabled'}>Cala</button><button data-a="discard" class="${can && one !== null ? 'main' : ''}" ${can && one !== null ? '' : 'disabled'}>Scarta</button>` : ''}${G.phase !== 'play' ? '<button class="main" data-a="scores">Punteggi</button>' : ''}</div></div>`;
     if (scroll) $('.table').scrollTop = scroll;
     animate(old, from, was);
     if (scroll === undefined && land) $('.table').scrollTop = 1e5;
@@ -218,6 +222,7 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
   }
   const RULES = `<h2>Come si gioca</h2><p>Due mazzi con 4 jolly, 13 carte a testa. Vince la mano chi resta senza carte.</p>
 <h3>Il turno</h3><p>Peschi una carta, cali se vuoi, poi ne scarti una. Tocca le carte per sceglierle; puoi anche trascinarle per ordinarle, scartarle o attaccarle.</p>
+<h3>Colori in mano</h3><p>Le carte dello stesso colore formano già un tris, un poker o una scala. Tocca il nome sopra la mano per sceglierle tutte insieme.</p>
 <h3>Combinazioni</h3><p>Tre o quattro carte uguali di semi diversi, oppure almeno tre carte in fila dello stesso seme. Un solo jolly per combinazione. L'asso sta prima del 2 o dopo il re.</p>
 <h3>Apertura</h3><p>La prima volta devi calare almeno 40 punti dalla tua mano. Le figure valgono 10, l'asso 11 (1 se sta prima del 2), il jolly quanto la carta che sostituisce.</p>
 <h3>Dopo l'apertura</h3><p>Puoi attaccare carte alle combinazioni di tutti, prendere un jolly mettendo al suo posto la carta vera e raccogliere l'ultimo scarto, se lo cali subito. In un tris con il jolly va bene uno qualsiasi dei semi che mancano.</p>
@@ -279,7 +284,7 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
     draw: () => { if (!myTurn()) toast('Non è il tuo turno'); else if (G.drawn) toast('Hai già pescato'); else play({ k: 'draw' }); },
     disc: () => { if (myTurn() && G.drawn && sel.length === 1) doDiscard(sel[0]); else if (!myTurn()) toast('Non è il tuo turno'); else if (G.drawn) toast('Scegli la carta da scartare'); else play({ k: 'take' }); },
     meld: doMeld, open: () => { play({ k: 'meld', groups: staged }); }, discard: () => doDiscard(sel[0]), undo: () => { sel = []; play({ k: 'undo' }); },
-    sort: () => { pref.sort = pref.sort === 'rank' ? 'suit' : 'rank'; store('pref', pref); order = sorted(hand(), pref.sort); render(); },
+    sort: () => { if (!byHand) pref.sort = { comb: 'suit', suit: 'rank', rank: 'comb' }[pref.sort]; byHand = false; store('pref', pref); order = sorted(hand(), pref.sort); render(); },
     sub: () => { // il computer sostituisce chi non c'e' finche' non torna
       const s = JSON.parse(JSON.stringify(G)); s.players[s.turn].bot = true; s.rev++; s.ev = { k: 'sub', p: me.id }; driver = s.gid + '-' + cur().id; commit(s);
     },
@@ -288,10 +293,11 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
 
   /* ---------- Tocchi e trascinamento ---------- */
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-a],[data-m],[data-g],[data-set],[data-pick]');
+    const t = e.target.closest('[data-a],[data-m],[data-g],[data-set],[data-pick],[data-comb]');
     if (e.target.id === 'sheet') return close();
     if (!t || t.disabled) return; const d = t.dataset;
     if (d.a) A[d.a]();
+    else if (d.comb) { const c = d.comb.split(',').map(Number); sel = c.length === sel.length && c.every(x => sel.includes(x)) ? [] : c; render(); }
     else if (d.pick) { close(); pick(+d.pick); }
     else if (d.g) { staged.splice(+d.g, 1); render(); }
     else if (d.set) { pref[d.set] = +d.v; store('pref', pref); render(); }
@@ -313,10 +319,10 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
     if (at.some(x => x.classList?.contains('disc'))) doDiscard(d.c);
     else if (m) doAttach(+m.dataset.m, [d.c]);
     else if (e.clientY > h.top - 20) { // nuova posizione nella mano
-      const near = [...document.querySelectorAll('.hc')].filter(x => x !== d.t).map(x => { const r = x.getBoundingClientRect(); return { c: +x.dataset.c, x: r.left, dy: Math.abs(e.clientY - (r.top + r.height * .3)) }; });
-      const row = Math.min(...near.map(n => n.dy)), line = near.filter(n => n.dy < row + 5), step = innerWidth < 760 && !flat() ? .35 : .28, w = d.t.clientWidth || 70;
+      const near = [...document.querySelectorAll('.hc')].filter(x => x !== d.t).map(x => { const r = x.getBoundingClientRect(); return { c: +x.dataset.c, x: r.left, row: x.parentNode }; });
+      const rowsEl = [...document.querySelectorAll('.hrow')], gap = x => { const r = x.getBoundingClientRect(); return Math.abs(e.clientY - r.top - r.height * .3); }, row = rowsEl.sort((a, b) => gap(a) - gap(b))[0], line = near.filter(n => n.row === row), step = innerWidth < 760 && !flat() ? .35 : .28, w = d.t.clientWidth || 70;
       const nx = line.find(n => e.clientX < n.x + w * step), last = line[line.length - 1];
-      if (last) { order = order.filter(c => c !== d.c); order.splice(nx ? order.indexOf(nx.c) : order.indexOf(last.c) + 1, 0, d.c); }
+      if (last) { byHand = true; order = order.filter(c => c !== d.c); order.splice(nx ? order.indexOf(nx.c) : order.indexOf(last.c) + 1, 0, d.c); }
     }
     render();
   }

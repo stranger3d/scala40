@@ -247,6 +247,7 @@ const Motore = (() => {
       return all.length === 108 && new Set(all).size === 108 && all.every(c => Number.isInteger(c) && c >= 0 && c < 108);
     } catch (e) { return false; }
   }
-  return { isJ, suit, rank, SUITS, RANKS, points, options, value, attach, newGame, deal, act, bot, valid, canDiscard, player, shuffle, minLeft };
+  const combos = cards => solve([...cards].sort((a, b) => a - b), 'hand').g.map(g => options(g.cards)[0]); // le combinazioni gia' pronte in mano
+  return { combos, isJ, suit, rank, SUITS, RANKS, points, options, value, attach, newGame, deal, act, bot, valid, canDiscard, player, shuffle, minLeft };
 })();
 if (typeof module !== 'undefined') module.exports = Motore;
