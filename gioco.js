@@ -296,7 +296,7 @@
     if (G.must !== null) return `<b>Cala la carta presa</b>${label(G.must)}`;
     return p.opened ? '<b>Cala o attacca</b>Poi scarta una carta' : '<b>Prepara i 40 punti</b>o scarta una carta';
   }
-  const LOGO = '<path class="tr" pathLength="1" d="M46 112L32 50L70 80L100 28L130 80L168 50L154 112Z"/><path class="tr ba" pathLength="1" d="M50 136H150"/>'; // corona a tratto unico
+  const LOGO = '<path class="tr" pathLength="1" d="M46 112L32 50L70 80L100 28L130 80L168 50L154 112Z"/><g transform="translate(58 137) scale(.21)"><path class="se" style="--n:0" d="M50 3C62 26 92 42 92 64 92 77 82 84 72 84 64 84 57 80 54 73 55 83 58 90 63 97H37C42 90 45 83 46 73 43 80 36 84 28 84 18 84 8 77 8 64 8 42 38 26 50 3Z" transform="translate(-50 -50)"/></g><g transform="translate(86 137) scale(.21)"><path class="se" style="--n:1" d="M50 95C38 72 8 55 8 29 8 13 19 5 30 5 40 5 47 11 50 21 53 11 60 5 70 5 81 5 92 13 92 29 92 55 62 72 50 95Z" transform="translate(-50 -50)"/></g><g transform="translate(114 137) scale(.21)"><path class="se" style="--n:2" d="M50 4A22 22 0 0 1 66 41 22 22 0 1 1 55 66C56 78 60 88 66 96H34C40 88 44 78 45 66A22 22 0 1 1 34 41 22 22 0 0 1 50 4Z" transform="translate(-50 -50)"/></g><g transform="translate(142 137) scale(.21)"><path class="se" style="--n:3" d="M50 3C60 22 74 38 91 50 74 62 60 78 50 97 40 78 26 62 9 50 26 38 40 22 50 3Z" transform="translate(-50 -50)"/></g>'; // corona a tratto unico coi quattro semi alla base
   let born = false; // l'animazione del logo si vede solo all'apertura
   function lobby() {
     page = 'home';
@@ -304,7 +304,7 @@
     const typed = $('#name')?.value ?? me.name, focus = document.activeElement?.id, code = $('#code')?.value || '', y = $('.home')?.scrollTop;
     const limit = `<div><div class="lab">Si gioca</div>${seg('limit', [[0, 'Mano secca'], [101, 'A 101'], [201, 'A 201']])}</div>`, name = `<div><label class="lab" for="name">Il tuo nome</label><input id="name" maxlength="14" autocomplete="off" placeholder="Scrivi il tuo nome" value="${esc(typed)}"></div>`;
     const amici = `<p class="note">Crea la partita e manda il link: ognuno gioca dal suo telefono.</p><button class="gold" data-a="create">Crea una partita</button><div class="row"><input id="code" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Hai un codice?" aria-label="Codice della partita" value="${esc(code)}"><button class="fit" data-a="enter">Vai</button></div>`;
-    app.innerHTML = `<div class="home"><div><div class="logo ${born ? '' : 'nasce'}"><svg viewBox="26 20 148 124" aria-hidden="true">${LOGO}</svg><h1>Dal Colorato</h1><p class="sub">Scala 40</p></div>` + (ROOM ? `
+    app.innerHTML = `<div class="home"><div><div class="logo ${born ? '' : 'nasce'}"><svg viewBox="26 21 148 128" aria-hidden="true">${LOGO}</svg><h1>Dal Colorato</h1><p class="sub">Scala 40</p></div>` + (ROOM ? `
 <div class="box"><div class="row"><div><div class="lab">Codice della partita</div><div class="code">${ROOM}</div></div><button class="fit main" data-a="invite">Invita</button></div>
 ${live ? '' : '<p class="note">Mi collego…</p>'}${P.length ? `<div class="who">${P.map(p => `<span>${esc(p.name)}${p.id === me.id ? ' (tu)' : ''}</span>`).join('')}</div>` : live ? '<p class="note">Non è ancora entrato nessuno.</p>' : ''}
 ${G && G.phase !== 'over' && mine() ? '<button class="gold" data-a="resume">Torna al tavolo</button>' : joined ? limit + `<button class="gold" data-a="start" ${live && P.length > 1 && P.length < 7 ? '' : 'disabled'}>${P.length > 6 ? 'Al massimo 6 giocatori' : P.length > 1 ? 'Dai le carte' : 'Aspetta almeno un altro giocatore'}</button><button data-a="leave">Esci dalla partita</button>` : name + `<button class="gold" data-a="join" ${live ? '' : 'disabled'}>Entra</button>`}
@@ -313,7 +313,7 @@ ${back ? `<div class="box on"><h2>Partita in corso</h2><p class="note">Con gli a
 <div class="box">${name}${NET ? seg('modo', [[0, 'Col computer'], [1, 'Con gli amici']]) : ''}<div class="modo">${NET && pref.modo ? amici : `<div><div class="lab">Avversari</div>${seg('n', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']])}</div>${limit}<button class="${saved ? 'main' : 'gold'}" data-a="solo">${saved ? 'Nuova partita' : 'Gioca'}</button>`}</div></div>
 ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più telefoni il gioco va prima messo online.</p>'}`) + `<div class="row trio"><button data-a="rules">Regole</button><button data-a="ranking">Classifica</button><button data-a="settings">Impostazioni</button>${ask ? '<button data-a="install">Installa</button>' : ''}</div></div></div>`;
     if (y) $('.home').scrollTop = y;
-    if (!born) setTimeout(() => { born = true; $('.logo')?.classList.remove('nasce'); }, 1700);
+    if (!born) setTimeout(() => { born = true; $('.logo')?.classList.remove('nasce'); }, 2100);
     if (focus && ['name', 'code'].includes(focus)) { const e = $('#' + focus); e?.focus(); e?.setSelectionRange(99, 99); }
   }
 

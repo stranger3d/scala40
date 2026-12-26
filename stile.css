@@ -33,9 +33,9 @@ input::placeholder{color:#6d7278}
 .logo svg{width:min(34vw,140px);overflow:visible}
 h1{font:800 min(11vw,46px)/1 Sora,system-ui,sans-serif;letter-spacing:-.06em;margin:0;text-align:center}
 .tr{fill:none;stroke:#fff;stroke-width:12;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1}
-.nasce .tr{animation:traccia 1s .1s cubic-bezier(.5,0,.2,1) backwards}.nasce .ba{animation-duration:.45s;animation-delay:.85s}
+.nasce .tr{animation:traccia 1s .1s cubic-bezier(.5,0,.2,1) backwards}.se{fill:#fff;transform-box:fill-box;transform-origin:center}.nasce .se{animation:seme .5s calc(1.05s + var(--n)*90ms) cubic-bezier(.3,1.5,.5,1) backwards}
 .nasce h1{animation:sale .5s .95s cubic-bezier(.2,1.4,.4,1) backwards}
-@keyframes traccia{from{stroke-dashoffset:1;opacity:0}5%{opacity:1}to{stroke-dashoffset:0}}@keyframes sale{from{transform:translateY(30px);opacity:0}}
+@keyframes seme{from{scale:0}}@keyframes traccia{from{stroke-dashoffset:1;opacity:0}5%{opacity:1}to{stroke-dashoffset:0}}@keyframes sale{from{transform:translateY(30px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.nasce *{animation:none!important}}
 .sub{text-align:center;color:var(--soft);margin:-12px 0 4px}
 .box{background:var(--deep);border-radius:22px;padding:16px;display:grid;gap:12px}
