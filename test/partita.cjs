@@ -6,19 +6,15 @@ const BASE = process.env.BASE || 'http://localhost:8123/', BROKER = process.env.
   const phone = async (hash = '', vp = { width: 390, height: 780 }) => {
     const c = await b.newContext({ viewport: vp, deviceScaleFactor: 2, hasTouch: true, reducedMotion: 'reduce' }), p = await c.newPage();
     p.on('pageerror', e => errs.push(e.stack)); p.on('console', m => m.type() === 'error' && !/WebSocket|404/.test(m.text()) && errs.push(m.text()));
-    await p.addInitScript(x => { window.SCALA_PASSO = 5; window.VIBRA = 0; navigator.vibrate = () => ++window.VIBRA; if (x) window.SCALA_BROKERS = [x]; }, BROKER); await p.addInitScript(() => { // ultimi eventi, per capire un tocco perso
-      const L = window.EVENTI = [], add = s => { L.push(Math.round(performance.now()) + ' ' + s); if (L.length > 45) L.shift(); };
-      for (const k of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture', 'click', 'resize', 'scroll']) addEventListener(k, e => add(k + ' ' + (e.target?.dataset?.c || e.target?.className || e.target?.nodeName) + ' ' + Math.round(e.clientX) + ',' + Math.round(e.clientY)), true);
-      addEventListener('DOMContentLoaded', () => new MutationObserver(() => add('ridisegno ' + [...document.querySelectorAll('.hc.sel')].map(e => e.dataset.c) + ' / ' + [...document.querySelectorAll('.hc')].map(e => e.dataset.c))).observe(document.querySelector('#app'), { childList: true }));
-    }); await p.goto(BASE + hash); return p;
+    await p.addInitScript(x => { window.SCALA_PASSO = 5; window.VIBRA = 0; navigator.vibrate = () => ++window.VIBRA; if (x) window.SCALA_BROKERS = [x]; }, BROKER); await p.goto(BASE + hash); return p;
   };
   const state = p => p.evaluate(() => { dispatchEvent(new Event('scala-stato')); return window.SCALA; });
   const foto = (p, n) => FOTO && p.screenshot({ path: `${FOTO}/${n}.png` });
   const shot = new Set(), once = async (p, n) => { if (!shot.has(n)) { shot.add(n); await foto(p, n); } };
   const tap = (p, s) => p.locator(s).first().click({ timeout: 5000 });
-  const punto = (p, c) => p.locator(`.hc[data-c="${c}"]`).evaluate(e => { const r = e.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(e).transform), x = -e.clientWidth / 2 + 10, y = -e.clientWidth * .7 + 14; return { x: r.x + r.width / 2 + m.a * x + m.c * y, y: r.y + r.height / 2 + m.b * x + m.d * y }; }); // angolo col numero, anche a carta inclinata
+  const punto = (p, c) => p.evaluate(c => { const e = document.querySelector(`.hc[data-c="${c}"]`), r = e.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(e).transform), x = -e.clientWidth / 2 + 10, y = -e.clientWidth * .7 + 14; return { x: r.x + r.width / 2 + m.a * x + m.c * y, y: r.y + r.height / 2 + m.b * x + m.d * y }; }, c); // angolo col numero, anche a carta inclinata
   const tapCard = async (p, c) => { const q = await punto(p, c); await p.mouse.click(q.x, q.y); };
-  const quadro = p => p.evaluate(() => ({ eventi: window.EVENTI, scelte: [...document.querySelectorAll('.hc.sel')].map(e => +e.dataset.c), mano: [...document.querySelectorAll('.hc')].map(e => { const r = e.getBoundingClientRect(); return [+e.dataset.c, Math.round(r.x), Math.round(r.y)]; }), scritta: document.querySelector('.say')?.textContent, avviso: document.querySelector('#toast').textContent, riordino: document.querySelector('[data-a=sort]')?.textContent, foglio: document.querySelector('#sheet').dataset.k })); // per capire una scelta andata storta
+  const quadro = p => p.evaluate(() => ({ scelte: [...document.querySelectorAll('.hc.sel')].map(e => +e.dataset.c), mano: [...document.querySelectorAll('.hc')].map(e => { const r = e.getBoundingClientRect(); return [+e.dataset.c, Math.round(r.x), Math.round(r.y)]; }), scritta: document.querySelector('.say')?.textContent, avviso: document.querySelector('#toast').textContent, riordino: document.querySelector('[data-a=sort]')?.textContent, foglio: document.querySelector('#sheet').dataset.k })); // per capire una scelta andata storta
   async function turn(p) { // una mossa, scelta dal motore ma eseguita con i tocchi
     const a = await p.evaluate(() => { dispatchEvent(new Event('scala-stato')); const { G, me } = SCALA; return Motore.bot(G, me.id); }), before = (await state(p)).G.rev;
     if (a.k === 'draw') { await once(p, 'pesca'); await tap(p, '.stock'); } else if (a.k === 'take') await tap(p, '.disc');
