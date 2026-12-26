@@ -14,13 +14,14 @@ const BASE = process.env.BASE || 'http://localhost:8123/', BROKER = process.env.
   const tap = (p, s) => p.locator(s).first().click({ timeout: 5000 });
   const punto = (p, c) => p.locator(`.hc[data-c="${c}"]`).evaluate(e => { const r = e.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(e).transform), x = -e.clientWidth / 2 + 10, y = -e.clientWidth * .7 + 14; return { x: r.x + r.width / 2 + m.a * x + m.c * y, y: r.y + r.height / 2 + m.b * x + m.d * y }; }); // angolo col numero, anche a carta inclinata
   const tapCard = async (p, c) => { const q = await punto(p, c); await p.mouse.click(q.x, q.y); };
+  const quadro = p => p.evaluate(() => ({ scelte: [...document.querySelectorAll('.hc.sel')].map(e => +e.dataset.c), mano: [...document.querySelectorAll('.hc')].map(e => { const r = e.getBoundingClientRect(); return [+e.dataset.c, Math.round(r.x), Math.round(r.y)]; }), scritta: document.querySelector('.say')?.textContent, avviso: document.querySelector('#toast').textContent, foglio: document.querySelector('#sheet').dataset.k })); // per capire una scelta andata storta
   async function turn(p) { // una mossa, scelta dal motore ma eseguita con i tocchi
     const a = await p.evaluate(() => { dispatchEvent(new Event('scala-stato')); const { G, me } = SCALA; return Motore.bot(G, me.id); }), before = (await state(p)).G.rev;
     if (a.k === 'draw') { await once(p, 'pesca'); await tap(p, '.stock'); } else if (a.k === 'take') await tap(p, '.disc');
     else if (a.k === 'undo') await tap(p, '[data-a=undo]');
     else if (a.k === 'discard') { await tapCard(p, a.c); await tap(p, '[data-a=discard]'); }
     else if (a.k === 'attach') { await tapCard(p, a.c); await once(p, 'attacca'); await tap(p, `.game [data-m="${a.m}"]`); if (await p.locator('[data-pick]').count()) { await once(p, 'scelta'); await tap(p, `[data-pick="${a.i}"]`); } }
-    else { for (const g of a.groups) { for (const c of g.cards) await tapCard(p, c); await tap(p, '[data-a=meld]'); if (await p.locator('[data-pick]').count()) await tap(p, '[data-pick="0"]'); } if (await p.locator('[data-a=open]').count()) { await once(p, 'apertura'); await tap(p, '[data-a=open]'); } }
+    else { for (const g of a.groups) { for (const c of g.cards) await tapCard(p, c); if (await p.locator('[data-a=meld]').first().isDisabled()) throw Error('Cala spento: ' + JSON.stringify({ voluto: g.cards, ...await quadro(p) })); await tap(p, '[data-a=meld]'); if (await p.locator('[data-pick]').count()) await tap(p, '[data-pick="0"]'); } if (await p.locator('[data-a=open]').count()) { await once(p, 'apertura'); await tap(p, '[data-a=open]'); } }
     const after = (await state(p)).G.rev; assert(after > before, 'mossa non riuscita ' + JSON.stringify(a) + ' ' + await p.locator('#toast').textContent());
   }
   async function playAll(ps, hands) {
