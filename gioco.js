@@ -55,6 +55,13 @@
   }
   function fitAll() {
     const g = $('.giro'); if (!g) return;
+    if (g.classList.contains('lati')) {
+      const c = $('.mezzo'), mio = $('.mio .melds');
+      document.querySelectorAll('.side').forEach(s => { const S = [...s.querySelectorAll('.melds')], n = s.children.length, tall = (s.clientHeight - 6 - n * 31) / S.length - 11; S.forEach(b => fit(b, tall, 1.5, .7)); });
+      if (mio) fit(mio, 56, 1.15, .8);
+      const rest = [...c.children].slice(1).reduce((h, e) => h + e.offsetHeight + 4, 0) + $('.say').offsetHeight + 20;
+      g.style.setProperty('--pw', Math.max(44, Math.min(98, (c.clientHeight - rest) / 1.4)) + 'px'); return;
+    }
     const t = $('.table'), my = $('.mio .melds'), S = [...t.querySelectorAll('.melds')], big = innerHeight > 850 && innerWidth > 700;
     if (my) fit(my, big ? 100 : 72, big ? 2 : 1.45, 1);
     if (!S.length) return;
@@ -214,11 +221,11 @@
     if (!G || page === 'home') return lobby();
     const old = new Map([...document.querySelectorAll('.game [data-c]')].map(e => [e.dataset.c, e.getBoundingClientRect()])), was = !!$('.game');
     const from = { stock: $('.stock')?.getBoundingClientRect(), disc: $('.disc')?.getBoundingClientRect(), p: $(`[data-p="${G.ev?.p}"]`)?.getBoundingClientRect() };
-    const scroll = $('.table')?.scrollTop, p = mine(), turn = myTurn(), h = order.filter(c => !inStage().includes(c)), top = G.disc[G.disc.length - 1], under = G.disc[G.disc.length - 2];
+    const scroll = [...document.querySelectorAll('.table,.side')].map(e => e.scrollTop), p = mine(), turn = myTurn(), h = order.filter(c => !inStage().includes(c)), top = G.disc[G.disc.length - 1], under = G.disc[G.disc.length - 2];
     const one = sel.length === 1 ? sel[0] : null, can = turn && !!G.drawn;
     const others = G.players.slice(G.players.indexOf(p) + 1).concat(G.players.slice(0, Math.max(0, G.players.indexOf(p))));
     const land = flat(), good = can ? M.options(sel)[0] : null, wide = innerWidth >= 760 || land, rows = wide || h.length < 7 ? [h] : [h.slice(0, Math.ceil(h.length / 2)), h.slice(Math.ceil(h.length / 2))];
-    const w = land ? Math.min(82, (innerWidth - 24) / 8.8, innerHeight * .2) : wide ? Math.min(100, (Math.min(innerWidth, 1100) - 24) / 8.4) : Math.min(84, (innerWidth - 18) / 5.5), lap = wide ? .43 : .29;
+    const pad = getComputedStyle(app), w = land ? Math.min(82, (innerWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - 196) / 8.7, innerHeight * .2) : wide ? Math.min(100, (Math.min(innerWidth, 1100) - 24) / 8.4) : Math.min(84, (innerWidth - 18) / 5.5), lap = wide ? .43 : .29;
     const combs = p && !p.out && G.phase === 'play' ? M.combos(h) : [], tint = c => { const i = combs.findIndex(m => m.cards.includes(c)); if (i >= 0) return 'g' + i % 4; const q = pairs.findIndex(x => x.includes(c)); return q < 0 ? '' : 'q' + q; };
     const pairs = combs.length || p && !p.out && G.phase === 'play' ? M.almost(h.filter(c => !combs.some(m => m.cards.includes(c)))) : [], plus = c => G.phase === 'play' && !!p?.opened && G.table.some(m => M.attach(m, c).length);
     document.title = turn ? 'Tocca a te! Scala 40' : 'Dal Colorato, Scala 40';
@@ -228,26 +235,24 @@
     const meld = (m, i) => `<div role="button" tabindex="0" class="meld ${can && p?.opened && one !== null && M.attach(m, one).length ? 'ok' : ''}" data-m="${i}">${meldHTML(m, true)}</div>`;
     const empty = '<div class="empty">Il tavolo è vuoto. Per aprire servono combinazioni da almeno 40 punti.</div>', stock = `<button class="pile stock ${turn && !G.drawn ? 'hot' : ''}" data-a="draw" aria-label="Pesca dal mazzo"><div class="card back d${deck(G.stock[G.stock.length - 1])}"></div><span class="n">${G.stock.length}</span></button>`;
     const disc = inner => `<button class="pile disc ${turn && !G.drawn && p.opened || can && one !== null ? 'hot' : ''}" data-a="disc" aria-label="Scarti${top === undefined ? '' : ': ' + label(top)}">${inner}</button>`, saying = `<div class="say">${good ? `<b class="yes">${title(good)}</b>${M.value(good)} punti: tocca Cala` : say(p, turn)}</div>`;
-    let table;
-    if (land) table = `<div class="game"><div class="top"><div class="opps">${others.map(chip).join('')}</div>${talk}<button data-a="menu" aria-label="Menu">☰</button></div>
-<div class="table">${G.table.map(meld).join('') || empty}</div>
-<div class="mid">${stock}${disc((under === undefined ? '' : `<div style="position:absolute;inset:0;transform:rotate(-7deg)">${card(under).replace(/data-c="\d+"/, '')}</div>`) + (top === undefined ? '<div class="slot"></div>' : card(top, '', 'style="position:relative"')))}${saying}</div>`;
-    else { // tutti intorno al tavolo: ognuno con le sue combinazioni sotto il nome, le mie davanti a me
+    // tutti intorno al tavolo: ognuno con le sue combinazioni sotto il nome, le mie davanti a me
+    const low = `<div class="low">${staged.length ? `<div class="stage"><div class="sum">Apertura<br>${sum} di 40</div>${staged.map((g, i) => `<button class="meld" data-g="${i}" aria-label="Rimetti in mano">${meldHTML(M.options(g.cards)[g.i], false)}</button>`).join('')}<button class="gold" data-a="open" ${sum < 40 ? 'disabled' : ''}>Apri</button></div>` : ''}${combs.length ? `<div class="combs"><span>In mano</span>${combs.map((m, i) => `<button class="g${i % 4}" data-comb="${m.cards}">${title(m)} · ${M.value(m)}</button>`).join('')}</div>` : ''}</div>`;
+    let table; {
       const of = id => G.table.map((m, i) => (M.player(G, m.by) ? m.by : '') === id ? meld(m, i) : '').join(''), melds = x => x ? `<div class="melds">${x}</div>` : '', n = others.length, cols = innerWidth >= 760 ? Math.min(n, 5) : n < 3 ? n : n < 5 ? 2 : 3, loose = of(''), my = p ? of(p.id) : '';
+      const seat = o => `<div class="seat">${chip(o)}${melds(of(o.id))}</div>`, buttons = `<div class="talk"><button data-a="menu" aria-label="Menu">☰</button>${talk}</div>`;
       const pw = Math.max(58, Math.min(innerWidth >= 760 ? 110 : 90, innerHeight * .118));
       const heap = G.disc.slice(-7).map((c, i, L) => i === L.length - 1 ? card(c, '', messy(c)) : card(c, '', messy(c)).replace(/data-c="\d+"/, '')).join('');
-      table = `<div class="game giro" style="--pw:${pw}px"><div class="table ${n > cols && cols < 3 ? 'fitti' : ''}" data-cols="${cols}" style="--cols:${cols}">${others.map(o => `<div class="seat">${chip(o)}${melds(of(o.id))}</div>`).join('')}${loose ? `<div class="seat tutti">${melds(loose)}</div>` : ''}${G.table.length ? '' : empty}</div>
-<div class="mid">${stock}${disc(heap || '<div class="slot"></div>')}<div class="talk"><button data-a="menu" aria-label="Menu">☰</button>${talk}</div>${saying}</div>${my ? `<div class="seat mio">${melds(my)}</div>` : ''}`;
+      // telefono girato: avversari ai due lati, in mezzo mazzo, scarti e le mie carte calate
+      if (land) table = `<div class="game giro lati ${n < 2 ? 'uno' : ''}" style="--pw:80px"><div class="side">${others.filter((o, i) => i % 2 === 0).map(seat).join('')}</div><div class="mezzo"><div class="mid">${stock}${disc(heap || '<div class="slot"></div>')}${saying}</div>${my || loose ? `<div class="seat mio">${melds(my + loose)}</div>` : ''}${low}</div>${n > 1 ? `<div class="side">${others.filter((o, i) => i % 2).map(seat).join('')}</div>` : ''}${buttons}`;
+      else table = `<div class="game giro" style="--pw:${pw}px"><div class="table ${n > cols && cols < 3 ? 'fitti' : ''}" data-cols="${cols}" style="--cols:${cols}">${others.map(seat).join('')}${loose ? `<div class="seat tutti">${melds(loose)}</div>` : ''}${G.table.length ? '' : empty}</div>
+<div class="mid">${stock}${disc(heap || '<div class="slot"></div>')}${buttons}${saying}</div>${my ? `<div class="seat mio">${melds(my)}</div>` : ''}`;
     }
-    app.innerHTML = table + `
-<div class="low">${staged.length ? `<div class="stage"><div class="sum">Apertura<br>${sum} di 40</div>${staged.map((g, i) => `<button class="meld" data-g="${i}" aria-label="Rimetti in mano">${meldHTML(M.options(g.cards)[g.i], false)}</button>`).join('')}<button class="gold" data-a="open" ${sum < 40 ? 'disabled' : ''}>Apri</button></div>` : ''}${combs.length ? `<div class="combs"><span>In mano</span>${combs.map((m, i) => `<button class="g${i % 4}" data-comb="${m.cards}">${title(m)} · ${M.value(m)}</button>`).join('')}</div>` : ''}</div>
+    app.innerHTML = table + `${land ? '' : low}
 <div class="hand" style="--w:${w}px;--lap:${lap}">${rows.map(r => `<div class="hrow">${r.map((c, i) => card(c, `hc ${sel.includes(c) ? 'sel' + (good ? ' yes' : '') : ''} ${c === fresh || c === G.must ? 'new' : ''} ${tint(c)}`, `role="button" tabindex="0" aria-label="${label(c)}" style="${bend(i, r.length, w, land ? 2 : wide)}"`, plus(c))).join('')}</div>`).join('')}</div>
 <div class="acts">${p && !p.out && G.phase === 'play' ? `<button data-a="sort">${byHand ? 'Riordina' : { comb: 'Per seme', suit: 'Per valore', rank: 'Per tris e scale' }[pref.sort]}</button>${G.snap && can && G.ev.k !== 'draw' && G.ev.k !== 'undo' || turn && G.must !== null ? '<button data-a="undo">Annulla</button>' : ''}<button data-a="meld" class="${can && M.options(sel).length ? 'main' : ''}" ${can && M.options(sel).length ? '' : 'disabled'}>Cala</button><button data-a="discard" class="${can && one !== null ? 'main' : ''}" ${can && one !== null ? '' : 'disabled'}>Scarta</button>` : ''}${G.phase !== 'play' ? '<button class="main" data-a="scores">Punteggi</button>' : ''}</div></div>`;
-    if (scroll) $('.table').scrollTop = scroll;
-    fitAll();
-    if (!land && fx && ['open', 'meld', 'attach', 'swap'].includes(fx.e?.k)) ($('.game .mini.new') || $(`[data-p="${fx.e.p}"]`)?.parentNode.lastElementChild)?.scrollIntoView({ block: 'nearest' });
+    fitAll(); document.querySelectorAll('.table,.side').forEach((e, i) => { if (scroll[i]) e.scrollTop = scroll[i]; });
+    if (fx && ['open', 'meld', 'attach', 'swap'].includes(fx.e?.k)) ($('.game .mini.new') || $(`[data-p="${fx.e.p}"]`)?.parentNode.lastElementChild)?.scrollIntoView({ block: 'nearest' });
     animate(old, from, was);
-    if (scroll === undefined && land) $('.table').scrollTop = 1e5;
     if (G.phase !== 'play' && sheet !== 'fine' + G.gid + G.round) { const k = sheet = 'fine' + G.gid + G.round; setTimeout(() => { if (sheet !== k) return; if ($('#sheet').dataset.k === 'chat') after = true; else scores(); }, window.SCALA_PASSO ?? 2300); }
     if (G.phase === 'play' && $('#sheet').dataset.k === 'scores') close();
   }
