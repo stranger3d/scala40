@@ -443,6 +443,10 @@ ${NET ? `<div class="box"><h2>Con gli amici</h2><button class="main" data-a="cre
   }
   app.addEventListener('pointerup', drop); app.addEventListener('pointercancel', drop);
   addEventListener('resize', () => { if (page === 'game') render(); });
+  // App installata su Android: al primo tocco va a schermo intero, cosi' la barra di sistema (col colore fissato all'installazione) sparisce
+  if (/Android/.test(navigator.userAgent)) document.addEventListener('click', () => {
+    if (!document.fullscreenElement && matchMedia('(display-mode: standalone)').matches) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => { });
+  });
   addEventListener('hashchange', () => location.reload());
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; if (page === 'home') render(); });
 
