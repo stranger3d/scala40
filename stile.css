@@ -29,13 +29,13 @@ input::placeholder{color:#6d7278}
 /* inizio */
 .home{height:100%;overflow:auto;padding:20px 20px 32px}
 .home>div{max-width:440px;margin:0 auto;display:grid;gap:14px}
-.logo{display:grid;justify-items:center;gap:8px;margin-top:6px}
-.logo svg{width:min(40vw,168px);overflow:visible}
+.logo{display:grid;justify-items:center;gap:18px;margin-top:14px}
+.logo svg{width:min(34vw,140px);overflow:visible}
 h1{font:800 min(11vw,46px)/1 Sora,system-ui,sans-serif;letter-spacing:-.06em;margin:0;text-align:center}
-.tt{transform-box:fill-box;transform-origin:center}
-.nasce .tt{animation:gira .6s cubic-bezier(.2,1.4,.4,1) backwards}.nasce .t2{animation-delay:.13s}.nasce .t3{animation-delay:.26s}.nasce .t4{animation-delay:.39s}
-.nasce h1{animation:sale .5s .6s cubic-bezier(.2,1.4,.4,1) backwards}
-@keyframes gira{from{transform:rotate(-180deg) scale(0)}}@keyframes sale{from{transform:translateY(30px);opacity:0}}
+.tr{fill:none;stroke:#fff;stroke-width:12;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1}
+.nasce .tr{animation:traccia 1s .1s cubic-bezier(.5,0,.2,1) backwards}.nasce .ba{animation-duration:.45s;animation-delay:.85s}
+.nasce h1{animation:sale .5s .95s cubic-bezier(.2,1.4,.4,1) backwards}
+@keyframes traccia{from{stroke-dashoffset:1;opacity:0}5%{opacity:1}to{stroke-dashoffset:0}}@keyframes sale{from{transform:translateY(30px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.nasce *{animation:none!important}}
 .sub{text-align:center;color:var(--soft);margin:-8px 0 4px}
 .box{background:var(--deep);border-radius:22px;padding:16px;display:grid;gap:12px}
