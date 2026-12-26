@@ -1,10 +1,12 @@
 @font-face{font-family:Josefin Slab;font-weight:700;src:url(font/josefin.woff2)}
 @font-face{font-family:Figtree;font-weight:500;src:url(font/figtree-latin-500-normal.woff2)}
 @font-face{font-family:Figtree;font-weight:700;src:url(font/figtree-latin-700-normal.woff2)}
-:root{--felt:#17503f;--deep:#103c2f;--line:#ffffff24;--soft:#b9d3c8;--gold:#f2bd4b;--red:#d3222b;--ink:#17181c;color-scheme:dark}
+:root{--felt:#17503f;--deep:#103c2f;--line:#ffffff24;--soft:#b9d3c8;--gold:#f2bd4b;--red:#d3222b;--ink:#17181c;color-scheme:dark;--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body,#app{height:100%}
+html{background:var(--felt)}
+#app{padding:var(--st) var(--sr) var(--sb) var(--sl)}
 body{margin:0;background:var(--felt);color:#fff;font:500 16px/1.4 Figtree,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
 button,input{font:inherit;color:inherit}
 button{border:0;border-radius:999px;min-height:44px;padding:0 18px;font-weight:700;background:#ffffff1f;cursor:pointer;touch-action:manipulation}
@@ -78,11 +80,11 @@ h1{font:700 44px/1 Josefin Slab,serif;margin:0;text-align:center}
 .hc.new{box-shadow:0 0 0 2.5px #4f8df0}
 .hc.sel.new{box-shadow:0 0 0 3px var(--gold)}
 .hc.drag{z-index:9;transition:none;pointer-events:none}
-.acts{display:flex;gap:6px;padding:8px 8px calc(10px + env(safe-area-inset-bottom));justify-content:center}
+.acts{display:flex;gap:6px;padding:8px 8px 10px;justify-content:center}
 .acts button{flex:1;max-width:190px;padding:0 6px;font-size:15px}
 
 #sheet{position:fixed;inset:0;background:#0009;display:flex;align-items:flex-end;justify-content:center;z-index:20}
-#sheet>div{background:#fff;color:var(--ink);width:100%;max-width:520px;max-height:90%;overflow:auto;border-radius:24px 24px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom));display:grid;gap:14px;user-select:text}
+#sheet>div{background:#fff;color:var(--ink);width:100%;max-width:520px;max-height:90%;overflow:auto;border-radius:24px 24px 0 0;padding:22px 18px calc(18px + var(--sb));display:grid;gap:14px;user-select:text}
 @media(min-width:600px){#sheet{align-items:center}#sheet>div{border-radius:24px}}
 #sheet h2{font:700 30px/1.05 Josefin Slab,serif;margin:0}
 #sheet p{margin:0}#sheet h3{font-size:16px;margin:4px 0 0}
@@ -94,7 +96,7 @@ h1{font:700 44px/1 Josefin Slab,serif;margin:0;text-align:center}
 .score strong{text-align:right;font-size:20px}.score .out{color:var(--red)}
 .score .left{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 0;font:700 18px/1 Josefin Slab,serif;gap:4px 10px}
 .score .left span{display:flex;align-items:center;gap:2px}.score .left svg{width:13px;height:13px}.score .r{color:var(--red)}
-#toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:18px;padding:11px 18px;font-weight:700;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;width:max-content;text-align:center}
+#toast{position:fixed;left:50%;top:calc(84px + var(--st));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:18px;padding:11px 18px;font-weight:700;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;width:max-content;text-align:center}
 #toast.s{opacity:1}
 @media(max-height:640px){.pile{--w:48px;width:48px;height:67px}.slot{width:48px;height:67px}.hrow+.hrow{margin-top:calc(var(--w)*-.8)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -183,7 +185,7 @@ h1{font:700 44px/1 Josefin Slab,serif;margin:0;text-align:center}
 .hand{grid-column:1/-1;grid-row:4;padding:12px 8px 20px}
 #flash{padding-bottom:0;flex-direction:row;flex-wrap:wrap;gap:4px 22px;align-content:center}.who1{flex:1 0 100%;text-align:center}
 .fm b{font-size:21px}
-#sheet>div{max-height:96%;padding:12px 18px;gap:8px}.msgs{height:max(60px,calc(100vh - 160px))}
+#sheet>div{max-height:96%;padding:12px 18px calc(12px + var(--sb));gap:8px}.msgs{height:max(60px,calc(100vh - 160px))}
 .home>div{max-width:560px}
 }
 @media(orientation:landscape) and (max-height:520px) and (max-width:720px){.opp{display:block;line-height:1.15;padding:2px 8px}.opp b,.opp span{font-size:13px}}

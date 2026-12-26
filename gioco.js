@@ -10,7 +10,7 @@
   const pref = store('pref') || { n: 2, limit: 101 };
   if (!pref.v) { pref.v = 3; pref.sort = 'comb'; } // dalla versione 3 la mano parte ordinata per combinazioni
   for (const [k, v] of Object.entries({ felt: 0, back: 0, suono: 1, vibra: 1 })) if (!Number.isInteger(pref[k])) pref[k] = v;
-  const FELT = [['#17503f', '#103c2f', '#b9d3c8'], ['#1d446e', '#132f4e', '#bccfe3'], ['#7d2632', '#5a1923', '#edc9cd']];
+  const FELT = [['#17503f', '#103c2f', '#b9d3c8'], ['#1d446e', '#132f4e', '#bccfe3'], ['#7d2632', '#5a1923', '#edc9cd'], ['#7d66ab', '#55437c', '#f7f3fe']];
   function dress() { const f = FELT[pref.felt] || FELT[0]; ['felt', 'deep', 'soft'].forEach((k, i) => document.documentElement.style.setProperty('--' + k, f[i])); $('meta[name=theme-color]')?.setAttribute('content', f[0]); }
   dress();
   const deck = c => pref.back ? pref.back - 1 : c > 53 ? 1 : 0; // 0 = due mazzi, blu e rosso
@@ -130,7 +130,7 @@
   }
   function settings() {
     const seg = (k, list) => `<div class="seg">${list.map((t, v) => `<button data-set="${k}" data-v="${v}" aria-pressed="${pref[k] === v}">${t}</button>`).join('')}</div>`;
-    show(`<h2>Impostazioni</h2><h3>Tavolo</h3>${seg('felt', ['Verde', 'Blu', 'Rosso'])}<h3>Retro delle carte</h3><div class="backs">${['Misto', 'Blu', 'Rosso', 'Verde', 'Nero'].map((t, v) => `<button data-set="back" data-v="${v}" aria-pressed="${pref.back === v}"><span>${(v ? [v - 1] : [0, 1]).map(i => `<i class="card back d${i}"></i>`).join('')}</span>${t}</button>`).join('')}</div><h3>Quando tocca a te</h3><div class="row"><div><p class="small">Suono</p>${seg('suono', ['No', 'Sì'])}</div><div><p class="small">Vibrazione</p>${seg('vibra', ['No', 'Sì'])}</div></div>${navigator.vibrate ? '' : '<p class="small">Questo telefono non permette la vibrazione dal browser: usa il suono.</p>'}<button class="main" data-a="close">Fatto</button>`, 'set');
+    show(`<h2>Impostazioni</h2><h3>Tavolo</h3>${seg('felt', ['Verde', 'Blu', 'Rosso', 'Lilla'])}<h3>Retro delle carte</h3><div class="backs">${['Misto', 'Blu', 'Rosso', 'Verde', 'Nero'].map((t, v) => `<button data-set="back" data-v="${v}" aria-pressed="${pref.back === v}"><span>${(v ? [v - 1] : [0, 1]).map(i => `<i class="card back d${i}"></i>`).join('')}</span>${t}</button>`).join('')}</div><h3>Quando tocca a te</h3><div class="row"><div><p class="small">Suono</p>${seg('suono', ['No', 'Sì'])}</div><div><p class="small">Vibrazione</p>${seg('vibra', ['No', 'Sì'])}</div></div>${navigator.vibrate ? '' : '<p class="small">Questo telefono non permette la vibrazione dal browser: usa il suono.</p>'}<button class="main" data-a="close">Fatto</button>`, 'set');
   }
   function party(p) { // festa per chi chiude la mano
     const f = $('#flash'), mineWin = p.id === me.id, over = G.phase === 'over' && G.winner === p.id;
