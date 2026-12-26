@@ -6,7 +6,7 @@ const BASE = process.env.BASE || 'http://localhost:8123/', BROKER = process.env.
   const phone = async (hash = '', vp = { width: 390, height: 780 }) => {
     const c = await b.newContext({ viewport: vp, deviceScaleFactor: 2, hasTouch: true, reducedMotion: 'reduce' }), p = await c.newPage();
     p.on('pageerror', e => errs.push(e.stack)); p.on('console', m => m.type() === 'error' && !/WebSocket|404/.test(m.text()) && errs.push(m.text()));
-    await p.addInitScript(x => { window.SCALA_PASSO = 5; if (x) window.SCALA_BROKERS = [x]; }, BROKER); await p.goto(BASE + hash); return p;
+    await p.addInitScript(x => { window.SCALA_PASSO = 5; window.VIBRA = 0; navigator.vibrate = () => ++window.VIBRA; if (x) window.SCALA_BROKERS = [x]; }, BROKER); await p.goto(BASE + hash); return p;
   };
   const state = p => p.evaluate(() => { dispatchEvent(new Event('scala-stato')); return window.SCALA; });
   const foto = (p, n) => FOTO && p.screenshot({ path: `${FOTO}/${n}.png` });
@@ -60,6 +60,16 @@ const BASE = process.env.BASE || 'http://localhost:8123/', BROKER = process.env.
       await tap(other, '[data-a=sub]'); await ps[idx].waitForSelector('[data-a=back]'); await tap(ps[idx], '[data-a=back]'); await other.waitForTimeout(300);
       const a = await state(other); assert(!a.G.players[t].bot); const e = await playAll(ps, 1); console.log('ricarica, sostituzione e rientro ok');
     }
+    // avviso di turno, reazioni, classifica, impostazioni
+    assert(await ps[0].evaluate(() => window.VIBRA) > 3, 'nessun avviso di turno');
+    await ps[0].waitForTimeout(400); for (const q of ps) if (await q.locator('#sheet:not([hidden])').count()) await tap(q, '#sheet [data-a=close]');
+    const over = (await state(ps[0])).G.phase === 'over'; if (!over) { await tap(ps[0], '[data-a=scores]'); await tap(ps[0], '[data-a=next]'); await ps[1].waitForSelector('.stock'); await ps[1].waitForTimeout(300); }
+    await tap(ps[0], '[data-a=smile]'); await foto(ps[0], 'reazioni'); await tap(ps[0], '[data-react="8"]'); const mio = (await state(ps[0])).me.id;
+    for (const q of ps) await q.waitForSelector(`.bolla[data-who="${mio}"]`); assert.equal(await ps[1].locator('.bolla').count(), 1); await foto(ps[1], 'reazione');
+    await tap(ps[1], '[data-a=menu]'); await tap(ps[1], '[data-a=ranking]'); await foto(ps[1], 'classifica'); assert.equal(await ps[1].locator('#sheet tbody tr').count(), N);
+    const chiuse = await ps[1].locator('#sheet tbody td:nth-child(3)').allTextContents(); assert(chiuse.reduce((a, x) => a + +x, 0) >= 2, 'classifica ' + chiuse); await tap(ps[1], '#sheet [data-a=close]');
+    await tap(ps[1], '[data-a=menu]'); await tap(ps[1], '[data-a=settings]'); await tap(ps[1], '[data-set=felt][data-v="1"]'); await tap(ps[1], '[data-set=back][data-v="4"]'); await foto(ps[1], 'impostazioni'); await tap(ps[1], '#sheet [data-a=close]'); await foto(ps[1], 'tavolo-blu');
+    console.log('avviso, reazioni, classifica e impostazioni ok');
     // chat, uscita e rientro
     await ps[0].waitForTimeout(400);
     const say = async (q, x) => { if (await q.locator('#sheet:not([hidden])').count()) await tap(q, '[data-a=close]'); await tap(q, '[data-a=chat]'); await q.fill('#msg', x); await q.keyboard.press('Enter'); };

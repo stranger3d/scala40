@@ -3,7 +3,7 @@
    sul server (retain), cosi' chi entra dopo o ricarica lo ritrova. */
 function Rete(room, on) {
   const URLS = window.SCALA_BROKERS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
-  let key, base, links = [], ready = false, G = null, P = {}, C = {}, hid = 0;
+  let key, base, links = [], ready = false, G = null, P = {}, C = {}, hid = 0, heard = [];
   const newer = (a, b) => !b || (a.gid !== b.gid ? a.gid > b.gid : a.rev !== b.rev ? a.rev > b.rev : JSON.stringify(a) > JSON.stringify(b));
   const hash = async t => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
   async function seal(o) {
@@ -25,7 +25,7 @@ function Rete(room, on) {
     links = URLS.map(url => {
       const l = { ok: false, g: null, p: {} };
       l.c = mqtt.connect(url, { clientId: 'dc' + Math.random().toString(36).slice(2, 14), clean: true, keepalive: 30, reconnectPeriod: 4000, connectTimeout: 10000 });
-      l.c.on('connect', () => l.c.subscribe([base + 'g', base + 'p/+', base + 'c/+'], { qos: 1 }, e => {
+      l.c.on('connect', () => l.c.subscribe([base + 'g', base + 'p/+', base + 'c/+', base + 'r/+'], { qos: 1 }, e => {
         if (e || l.dead) return;
         l.ok = true; l.g = null; l.p = {}; l.m = {};
         setTimeout(() => { // stato memorizzato arrivato: aggiorna questo server se e' rimasto indietro
@@ -45,6 +45,8 @@ function Rete(room, on) {
         else if (t === 'p/' + d.id && /^[a-z0-9]{1,20}$/.test(d.id) && Number.isFinite(d.t) && Number.isFinite(d.joined)) {
           l.p[d.id] = Math.max(l.p[d.id] || 0, d.t);
           if (d.t > (P[d.id]?.t || 0)) { P[d.id] = { id: d.id, t: d.t, joined: d.joined, gone: !!d.gone, name: String(d.name).slice(0, 14) }; on.players(); }
+        } else if (t === 'r/' + d.id && Number.isInteger(d.x) && Number.isFinite(d.t)) { // reazione: passa e non resta memorizzata
+          const k = d.id + d.t; if (heard.includes(k)) return; heard = [...heard.slice(-40), k]; on.react(d.id, d.x);
         } else if (t === 'c/' + d.id && goodChat(d)) {
           l.m[d.id] = Math.max(l.m[d.id] || 0, d.t);
           if (d.t > (C[d.id]?.t || 0)) { C[d.id] = cleanChat(d); on.chat(); }
@@ -66,6 +68,7 @@ function Rete(room, on) {
     chat: () => Object.values(C).flatMap(c => c.msgs.map(m => ({ ...m, id: c.id, name: c.name }))).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1)),
     say(id, name, x) { const old = C[id], t = Math.max(Date.now(), (old?.t || 0) + 1); C[id] = cleanChat({ id, name, t, msgs: [...(old?.msgs || []), { t, x }] }); send('c/' + id, C[id]); on.chat(); },
     chatData: () => C, seedChat(c) { for (const d of Object.values(c || {})) if (goodChat(d)) C[d.id] = cleanChat(d); },
+    react(id, x) { const t = Date.now(); heard.push(id + t); seal({ id, x, t }).then(m => links.forEach(l => { if (l.ok) l.c.publish(base + 'r/' + id, m, { qos: 0 }); })); on.react(id, x); },
     setGame(g) { G = g; send('g', g); }, seed(g) { if (g && newer(g, G)) G = g; }
   };
 }

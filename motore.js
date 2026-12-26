@@ -144,7 +144,7 @@ const Motore = (() => {
     s.players.forEach(p => {
       if (p.out) return;
       const g = id === null ? 0 : s.hands[p.id].reduce((t, c) => t + points(c), 0);
-      s.gain[p.id] = g; p.score += g;
+      s.gain[p.id] = g; p.score += g; if (p.id === id) p.closed = (p.closed || 0) + 1;
     });
     s.closer = id; s.ev = { k: 'close', p: id };
     if (s.limit) s.players.forEach(p => { if (p.score >= s.limit) p.out = true; });
@@ -247,7 +247,18 @@ const Motore = (() => {
       return all.length === 108 && new Set(all).size === 108 && all.every(c => Number.isInteger(c) && c >= 0 && c < 108);
     } catch (e) { return false; }
   }
+  // Coppie e scale a cui manca una carta: al massimo tre, senza ripetere le carte
+  function almost(cards) {
+    const near = (a, b) => Math.min(Math.abs(rank(a) - rank(b)), rank(a) === 1 ? 14 - rank(b) : 99, rank(b) === 1 ? 14 - rank(a) : 99);
+    const c = cards.filter(x => !isJ(x)).sort((a, b) => a - b), all = [], used = [], out = [];
+    c.forEach((a, i) => c.slice(i + 1).forEach(b => {
+      const v = suit(a) === suit(b) ? [0, 4, 2][near(a, b)] || 0 : rank(a) === rank(b) ? 3 : 0;
+      if (v) all.push({ v: v + (points(a) + points(b)) / 100, p: [a, b] });
+    }));
+    for (const x of all.sort((a, b) => b.v - a.v)) if (out.length < 3 && !x.p.some(k => used.includes(k))) { out.push(x.p); used.push(...x.p); }
+    return out;
+  }
   const combos = cards => solve([...cards].sort((a, b) => a - b), 'hand').g.map(g => options(g.cards)[0]); // le combinazioni gia' pronte in mano
-  return { combos, isJ, suit, rank, SUITS, RANKS, points, options, value, attach, newGame, deal, act, bot, valid, canDiscard, player, shuffle, minLeft };
+  return { almost, combos, isJ, suit, rank, SUITS, RANKS, points, options, value, attach, newGame, deal, act, bot, valid, canDiscard, player, shuffle, minLeft };
 })();
 if (typeof module !== 'undefined') module.exports = Motore;

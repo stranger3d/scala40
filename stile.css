@@ -113,10 +113,30 @@ h1{font:700 44px/1 Josefin Slab,serif;margin:0;text-align:center}
 /* combinazioni pronte in mano */
 .g0{--g:#ffeeb8;--e:#e0a21c}.g1{--g:#d3eaff;--e:#3f8fe0}.g2{--g:#d6f5dc;--e:#35a862}.g3{--g:#fbdcec;--e:#d5568f}
 .hc.g0,.hc.g1,.hc.g2,.hc.g3{background:var(--g);box-shadow:0 0 0 1.5px var(--e),0 1px 3px #0005}
-.hc.sel,.hc.sel.yes{box-shadow:0 0 0 4px var(--gold),0 0 0 6px #0e3a2d}
+.hc.sel,.hc.sel.yes{box-shadow:0 0 0 4px var(--gold),0 0 0 6px var(--deep)}
 .combs{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:4px 8px 0;font-size:14px;color:var(--soft)}
 .combs>*{flex:none}
 .combs button{background:var(--g);color:var(--ink);font-size:14px;padding:0 13px;min-height:38px}
+
+/* quasi combinazioni: tinta tenue e bordo tratteggiato */
+.q0{--g:#f3edff;--e:#8b6fd0}.q1{--g:#ffeee2;--e:#d9803c}.q2{--g:#e2f6f5;--e:#2f9c99}
+.hc.q0,.hc.q1,.hc.q2{background:var(--g);outline:1.5px dashed var(--e);outline-offset:-2px}
+.talk{display:flex;flex-direction:column;gap:5px;margin-left:auto}
+.talk button{position:relative;width:44px;min-height:42px;padding:0;border-radius:14px;background:var(--deep);display:grid;place-items:center}
+.talk .bad{position:absolute;top:-4px;right:-4px;margin:0}
+.reacts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.reacts button{grid-column:span 2;padding:0 8px}
+#sheet .reacts .em{grid-column:auto;font-size:30px;min-height:58px;border-radius:18px;padding:0}
+.bolla{position:absolute;background:#fff;color:var(--ink);font-weight:700;border-radius:16px;padding:8px 14px;white-space:nowrap;box-shadow:0 3px 12px #0006}
+.bolla.em{font-size:40px;line-height:1.1;padding:6px 10px}
+#sheet .seg{background:#eceeed}#sheet .seg button{background:none;color:#4c5552}#sheet .seg button[aria-pressed=true]{background:var(--felt);color:#fff}
+.small{font-size:14px;color:#5c6461}
+.backs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#sheet .backs button{border-radius:14px;padding:8px 2px;font-size:13px;line-height:1.15;display:grid;gap:6px;justify-items:center;align-content:start}
+#sheet .backs button[aria-pressed=true]{box-shadow:0 0 0 3px var(--felt)}
+.backs span{display:flex}.backs .card{--w:36px}.backs .card+.card{margin-left:-22px}
+#sheet table{width:100%;border-collapse:collapse}#sheet th{font-size:13px;color:#5c6461;font-weight:500;text-align:right;padding:4px 3px}#sheet td{padding:9px 3px;border-top:1px solid #dfe3e1;text-align:right;font-variant-numeric:tabular-nums}#sheet th:first-child,#sheet td:first-child{text-align:left;overflow-wrap:anywhere;font-weight:700}
+.trio button{padding:0 6px;font-size:15px}.trio{flex-wrap:wrap}.trio>*{flex:1 0 auto}
 
 /* chat */
 .ctop{display:flex;justify-content:space-between;align-items:center}
@@ -124,13 +144,13 @@ h1{font:700 44px/1 Josefin Slab,serif;margin:0;text-align:center}
 .msg{align-self:flex-start;max-width:84%;background:#eceeed;border-radius:16px;padding:7px 12px;overflow-wrap:anywhere}
 .msg:first-child{margin-top:auto}
 .msg.my{align-self:flex-end;background:var(--felt);color:#fff}
-.msg b{display:block;font-size:14px;color:#1c5c48}
+.msg b{display:block;font-size:14px;color:var(--felt)}
 .msg time{font-size:13px;opacity:.7;margin-left:8px;white-space:nowrap}
 .none{margin:auto!important;color:#5c6461}
 #sheet input{background:#eceeed}
 
 /* combinazione calata */
-#flash{position:fixed;inset:0;z-index:15;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding-bottom:16vh;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s;background:#0b2b21d9}
+#flash{position:fixed;inset:0;z-index:15;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding-bottom:16vh;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s;background:color-mix(in srgb,var(--deep) 80%,#000c)}
 #flash.s{opacity:1;visibility:visible}
 .who1{font-size:17px;font-weight:700;color:var(--soft)}
 .fm{text-align:center}
@@ -144,7 +164,7 @@ h1{font:700 44px/1 Josefin Slab,serif;margin:0;text-align:center}
 #volo{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:14}
 .fly{position:absolute;left:0;top:0}
 .conf svg{display:block}
-#flash.fest{background:#0b2b2199}
+#flash.fest{background:color-mix(in srgb,var(--deep) 55%,transparent)}
 .big{font:700 clamp(40px,12vw,72px)/1.05 Josefin Slab,serif;color:var(--gold);text-align:center;animation:cala .5s cubic-bezier(.2,1.5,.4,1)}
 
 /* telefono girato in orizzontale */
