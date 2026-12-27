@@ -251,7 +251,7 @@
   function rileggi() { // dalla schermata iniziale: uno sguardo alle ultime stanze, per le partite finite mentre il telefono era spento
     if (ROOM || !NET || Date.now() - letta < 60000) return; letta = Date.now();
     const niente = () => { }, R = ongoing().slice(0, 4).map(p => Rete(p.room, { status: niente, players: niente, chat: niente, react: niente, game: niente, storia: arrivata }));
-    setTimeout(() => R.forEach(r => r.chiudi()), 9000);
+    setTimeout(() => R.forEach(r => r.chiudi()), 25000);
   }
   function ranking() {
     const all = storia(), T = {}; rileggi();
