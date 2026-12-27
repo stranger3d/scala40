@@ -18,7 +18,7 @@ jobs:
       - run: |
           python3 -m http.server 8000 >/dev/null 2>&1 &
           sleep 1
-          node test/pacchetto.cjs && node test/motore.cjs 50 && node test/partita.cjs
+          node test/pacchetto.cjs && node test/motore.cjs 50 && node test/classifica.cjs && node test/partita.cjs
         env:
           BASE: ${{ inputs.base || 'http://localhost:8000/' }}
           GIOCATORI: 2

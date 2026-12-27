@@ -36,17 +36,11 @@
     if (!pref.suono || !audio || audio.state !== 'running') return;
     [[660, 0], [880, .14]].forEach(([f, d]) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + d; o.frequency.value = f; o.type = 'triangle'; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .3); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .32); });
   }
-  /* Pernacchie fatte al momento, ognuna un po' diversa: [durata, nota, piega della nota, tremolio, quanto soffia, taglio dei toni alti] */
-  const ARIA = { soffio: [.16, 150, .8, 34, .5, 1500], secca: [.2, 130, .7, 38, .1, 1000], lunga: [.75, 105, .5, 26, .15, 800], tromba: [.42, 150, 1.9, 30, .05, 1500], fischio: [.38, 330, 2.1, 44, .1, 2600], bolla: [.4, 90, .8, 13, .25, 650], grossa: [.7, 72, .65, 21, .3, 600], finale: [1.5, 120, .4, 24, .35, 900] };
   const comico = () => pref.mazzo > 6 && pref.mazzo < 10, buffo = () => comico() && !!pref.prot; // con questi mazzi le pernacchie prendono il posto dei suoni di base
-  let rumore = null;
-  function aria(nome, dopo = 0, forza = 1) {
+  function aria(nome, dopo = 0, forza = 1) { // calcolata al momento in pernacchie.js: non ne esce mai una uguale all'altra
     if (!audio || audio.state !== 'running') return;
-    const caso = q => 1 + (Math.random() - .5) * q, [d0, n0, piega, tr, soffia, alti] = ARIA[nome], d = d0 * caso(.4), n = n0 * caso(.3), t = audio.currentTime + dopo, o = audio.createOscillator(), z = audio.createOscillator(), zg = audio.createGain(), f = audio.createBiquadFilter(), g = audio.createGain(), s = audio.createBufferSource(), sg = audio.createGain();
-    if (!rumore) { rumore = audio.createBuffer(1, audio.sampleRate, audio.sampleRate); const b = rumore.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1; }
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(n, t); o.frequency.linearRampToValueAtTime(n * caso(.3), t + d * .3); o.frequency.exponentialRampToValueAtTime(n * piega, t + d); z.type = 'square'; z.frequency.setValueAtTime(tr * caso(.3), t); z.frequency.linearRampToValueAtTime(tr * .55, t + d); zg.gain.value = n * .3; z.connect(zg).connect(o.frequency);
-    s.buffer = rumore; s.loop = true; sg.gain.value = soffia; s.connect(sg).connect(f); f.type = 'lowpass'; f.Q.value = 4; f.frequency.setValueAtTime(alti, t); f.frequency.linearRampToValueAtTime(alti * .45, t + d);
-    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3 * forza, t + .02); g.gain.setValueAtTime(.3 * forza, t + d * .7); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(f).connect(g).connect(audio.destination); for (const x of [o, z, s]) { x.start(t); x.stop(t + d); }
+    const y = Pernacchie.fai(nome), b = audio.createBuffer(1, y.length, 22050), s = audio.createBufferSource(), g = audio.createGain();
+    b.copyToChannel(y, 0); s.buffer = b; g.gain.value = .75 * forza; s.connect(g).connect(audio.destination); s.start(audio.currentTime + dopo);
   }
   const SCARTI = ['secca', 'lunga', 'tromba', 'bolla', 'raffica']; let ultimo = '';
   function prot(mossa) { // ogni mossa ha la sua
@@ -224,18 +218,46 @@
     if (!calm()) d.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.15)', opacity: 1, offset: .12 }, { transform: 'none', opacity: 1, offset: .2 }, { transform: 'none', opacity: 1, offset: .88 }, { transform: 'translateY(-14px)', opacity: 0 }], 2900);
     setTimeout(() => d.remove(), 2850);
   }
-  /* Classifica: ogni telefono ricorda le partite a cui ha partecipato */
+  /* Classifica: ogni telefono ricorda le partite che ha visto e le scambia con chi gioca nella stessa stanza, cosi' risulta uguale per tutti
+     anche se un telefono era spento quando la partita e' finita */
+  const storia = () => store('storia') || [], nomeK = n => String(n).trim().toLowerCase();
+  const piena = g => (g.win ? 1e6 : 0) + g.pl.reduce((a, p) => a + p.c, 0); // tra due versioni della stessa partita vale la piu' avanti
+  const pulita = g => g && Number.isFinite(g.gid) && Array.isArray(g.pl) && g.pl.length > 1 && g.pl.length < 9 && g.pl.every(p => p && typeof p.id === 'string' && typeof p.n === 'string' && Number.isInteger(p.c) && p.c >= 0) ? { gid: g.gid, net: true, win: typeof g.win === 'string' ? g.win : null, pl: g.pl.map(p => ({ id: p.id, n: p.n.slice(0, 14), c: p.c })) } : null;
+  function unisci(nuove) {
+    const T = new Map(storia().map(g => [g.gid, g])), da = store('azzerata') || 0; let cambia = false;
+    for (const g of nuove) { const v = g && T.get(g.gid); if (!g || g.gid <= da || v && piena(v) >= piena(g)) continue; T.set(g.gid, { ...g, me: g.me || v?.me }); cambia = true; }
+    if (cambia) store('storia', [...T.values()].sort((a, b) => a.gid - b.gid).slice(-500));
+    return cambia;
+  }
   function record(s) {
     if (!M.player(s, me.id) || s.phase === 'play' || !s.gain) return;
-    const L = (store('storia') || []).filter(x => x.gid !== s.gid);
-    L.push({ gid: s.gid, net: !!ROOM, win: s.phase === 'over' ? s.winner : null, pl: s.players.map(p => ({ id: p.id, n: p.name, c: p.closed || 0 })), me: me.id });
-    store('storia', L.slice(-500));
+    if (unisci([{ gid: s.gid, net: !!ROOM, win: s.phase === 'over' ? s.winner : null, pl: s.players.map(p => ({ id: p.id, n: p.name, c: p.closed || 0 })), me: me.id }])) spedisci();
+  }
+  function comuni() { // le partite con almeno due di quelli che sono in questa stanza
+    const qui = new Set([...(net?.players() || []), ...(G?.players || [])].map(p => nomeK(p.name)));
+    return storia().filter(g => g.net && g.pl.filter(p => qui.has(nomeK(p.n))).length > 1);
+  }
+  let spedita = '', timbro;
+  function spedisci() {
+    clearTimeout(timbro); if (!ROOM) return;
+    timbro = setTimeout(() => {
+      if (!net?.live() || !(mine() || net.players().some(p => p.id === me.id))) return;
+      const L = comuni().slice(-150).map(({ gid, win, pl }) => ({ gid, win, pl })), k = JSON.stringify(L); if (!L.length || k === spedita) return;
+      spedita = k; net.storia(me.id, L);
+    }, 1200);
+  }
+  function arrivata(L) { if (!unisci(L.map(pulita))) return; spedisci(); if ($('#sheet').dataset.k === 'rank') ranking(); }
+  let letta = 0;
+  function rileggi() { // dalla schermata iniziale: uno sguardo alle ultime stanze, per le partite finite mentre il telefono era spento
+    if (ROOM || !NET || Date.now() - letta < 60000) return; letta = Date.now();
+    const niente = () => { }, R = ongoing().slice(0, 4).map(p => Rete(p.room, { status: niente, players: niente, chat: niente, react: niente, game: niente, storia: arrivata }));
+    setTimeout(() => R.forEach(r => r.chiudi()), 9000);
   }
   function ranking() {
-    const all = store('storia') || [], T = {};
-    all.filter(g => g.net).forEach(g => g.pl.forEach(p => { const r = T[p.n.trim().toLowerCase()] ||= { v: 0, c: 0, g: 0 }; r.n = p.n; r.g++; r.c += p.c; if (g.win === p.id) r.v++; }));
-    const L = Object.values(T).sort((a, b) => b.v - a.v || b.c - a.c || a.g - b.g), solo = all.filter(g => !g.net && g.win);
-    show(`<h2>Classifica di famiglia</h2>${L.length ? `<table><thead><tr><th>Giocatore</th><th>Vinte</th><th>Mani chiuse</th><th>Giocate</th></tr></thead><tbody>${L.map(r => `<tr><td>${esc(r.n)}</td><td><b>${r.v}</b></td><td>${r.c}</td><td>${r.g}</td></tr>`).join('')}</tbody></table>` : '<p>Qui compariranno partite vinte e mani chiuse di chi gioca con te, dopo la prima mano con gli amici.</p>'}${solo.length ? `<p>Contro il computer: ${solo.filter(g => g.win === g.me).length} vinte su ${solo.length}.</p>` : ''}<p class="small">Conta le partite giocate da questo telefono. I giocatori si riconoscono dal nome, quindi usate sempre lo stesso.</p><button class="main" data-a="close">Chiudi</button>${all.length ? '<button data-a="zero">Azzera la classifica</button>' : ''}`, 'rank');
+    const all = storia(), T = {}; rileggi();
+    (ROOM ? comuni() : all.filter(g => g.net)).forEach(g => g.pl.forEach(p => { const r = T[nomeK(p.n)] ||= { v: 0, c: 0, g: 0 }; r.n = p.n; r.g++; r.c += p.c; if (g.win === p.id) r.v++; }));
+    const L = Object.values(T).sort((a, b) => b.v - a.v || b.c - a.c || a.g - b.g || a.n.localeCompare(b.n)), solo = all.filter(g => !g.net && g.win);
+    show(`<h2>Classifica di famiglia</h2>${L.length ? `<table><thead><tr><th>Giocatore</th><th>Vinte</th><th>Mani chiuse</th><th>Giocate</th></tr></thead><tbody>${L.map(r => `<tr><td>${esc(r.n)}</td><td><b>${r.v}</b></td><td>${r.c}</td><td>${r.g}</td></tr>`).join('')}</tbody></table>` : '<p>Qui compariranno partite vinte e mani chiuse di chi gioca con te, dopo la prima mano con gli amici.</p>'}${solo.length ? `<p>Contro il computer: ${solo.filter(g => g.win === g.me).length} vinte su ${solo.length}.</p>` : ''}<p class="small">${ROOM ? 'Conta le partite tra chi è in questa stanza ed è uguale su tutti i telefoni.' : 'Conta le partite con tutti i tuoi amici.'} I giocatori si riconoscono dal nome, quindi usate sempre lo stesso.</p><button class="main" data-a="close">Chiudi</button>${all.length ? '<button data-a="zero">Azzera la classifica</button>' : ''}`, 'rank');
   }
   const MAZZI = [['Attuale', 'Josefin Slab', '#fff'], ['Circolo elegante', 'Cormorant Garamond', '#f7f0de'], ['Moderno pulito', 'Manrope', '#fff'], ['Da circolo', 'Josefin Slab', '#fff'], ['Da casinò', 'Sora', '#fff'], ["D'epoca", 'Cormorant Garamond', '#f5ecd6'], , ['Pesche', 'Fredoka', '#fffaf3'], ['Mutandoni', 'Luckiest Guy', '#fff'], ['Puzzette', 'Figtree', '#fff'], ['Ritratti', 'Vollkorn', '#fbf3e0'], ['Bestiario', 'Almendra', '#fffaf0'], ['Cielo', 'Vollkorn', '#121735']]; // il 6 e' il mazzo caricato da chi gioca
   // mazzo disegnato da chi gioca
@@ -473,8 +495,8 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
     togli: () => show('<h2>Togliere il tuo mazzo?</h2><p>Si cancella da questo telefono. Per riaverlo dovrai ricaricare il file.</p><button class="main" data-a="togliyes">Togli</button><button data-a="settings">Annulla</button>'),
     togliyes: async () => { await Mio.togli(); if (pref.mazzo === 6) pref.mazzo = pref.veste; store('pref', pref); rivesti(); settings(); },
     chat: openChat, settings, ranking,
-    zero: () => show('<h2>Azzerare la classifica?</h2><p>Si cancella solo su questo telefono e non si può recuperare.</p><button class="main" data-a="zeroyes">Azzera</button><button data-a="ranking">Annulla</button>'),
-    zeroyes: () => { store('storia', []); ranking(); },
+    zero: () => show('<h2>Azzerare la classifica?</h2><p>Si cancella solo su questo telefono, che da qui in poi avrà numeri diversi dagli altri. Non si può recuperare.</p><button class="main" data-a="zeroyes">Azzera</button><button data-a="ranking">Annulla</button>'),
+    zeroyes: () => { store('storia', []); store('azzerata', Date.now()); ranking(); },
     smile: () => show(`<div class="ctop"><h2>Reazioni</h2><button data-a="close">Chiudi</button></div><div class="reacts">${REACT.map((x, i) => `<button data-react="${i}" class="${i < 8 ? 'em' : ''}">${x}</button>`).join('')}</div>`, 'smile'),
     send: () => { const i = $('#msg'), x = i.value.trim(); if (!x) return; if (!net.live()) return toast('Aspetta il collegamento'); const name = mine()?.name || me.name; if (!name) return toast('Prima entra con il tuo nome'); i.value = ''; net.say(me.id, name, x); i.focus(); },
     rejoin: t => { location.hash = t.dataset.r; }, tutte: () => { tutte = true; render(); },
@@ -576,7 +598,7 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
   const saved = store(ROOM ? 'stanza-' + ROOM : 'solo');
   if (saved && M.valid(saved)) { setG(saved); if (saved.phase !== 'over' && ROOM) { page = 'game'; } }
   if (ROOM) {
-    net = Rete(ROOM, { status: () => { render(); drive(); }, players: () => { remember(); render(); }, chat: onChat, react: bubble, game: g => { const nuova = !G || g.gid !== G.gid; if (nuova && M.player(g, me.id)) page = 'game'; if (g.phase === 'over' && !g.gain) page = 'home'; setG(g); } });
+    net = Rete(ROOM, { status: () => { render(); drive(); spedisci(); }, players: () => { remember(); render(); spedisci(); }, chat: onChat, storia: arrivata, react: bubble, game: g => { const nuova = !G || g.gid !== G.gid; if (nuova && M.player(g, me.id)) page = 'game'; if (g.phase === 'over' && !g.gain) page = 'home'; setG(g); } });
     if (G) net.seed(G);
     net.seedChat(store('chat-' + ROOM));
   }
