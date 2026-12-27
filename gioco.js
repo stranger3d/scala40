@@ -10,7 +10,7 @@
   const chi = room => store('id-' + room) || io.id, me = { id: ROOM ? chi(ROOM) : io.id, name: io.name }; // in una stanza posso aver ripreso il posto che avevo su un altro telefono
   const pref = store('pref') || { n: 2, limit: 101 }; pref.modo ??= 0;
   if (!pref.v) { pref.v = 3; pref.sort = 'comb'; } // dalla versione 3 la mano parte ordinata per combinazioni
-  for (const [k, v] of Object.entries({ veste: 0, felt: 0, back: 0, felt1: 0, back1: 1, felt2: 0, back2: 4, back3: 0, back4: 0, back5: 0, back6: 0, back7: 0, back8: 0, back9: 0, prot: 1, suono: 1, vibra: 1 })) if (!Number.isInteger(pref[k])) pref[k] = v;
+  for (const [k, v] of Object.entries({ veste: 0, felt: 0, back: 0, felt1: 0, back1: 1, felt2: 0, back2: 4, back3: 0, back4: 0, back5: 0, back6: 0, back7: 0, back8: 0, back9: 0, prot: 1, vive: 1, suono: 1, vibra: 1 })) if (!Number.isInteger(pref[k])) pref[k] = v;
   if (pref.veste < 0 || pref.veste > 2) pref.veste = 0;
   if (![0, 1, 2, 3, 4, 5, 6, 7, 8, 9].includes(pref.mazzo)) pref.mazzo = pref.veste;
   const own = k => k + (pref[k === 'back' ? 'mazzo' : 'veste'] || ''); // ogni veste ricorda il suo tavolo, ogni mazzo il suo retro
@@ -22,7 +22,7 @@
   const FELTS = [['Verde', 'Blu', 'Rosso', 'Lilla'], ['Verde', 'Blu', 'Rosso', 'Viola'], ['Antracite', 'Blu', 'Verde', 'Viola']];
   function dress() {
     const n = pref[own('felt')], f = FELT[pref.veste][n] || FELT[pref.veste][0], root = document.documentElement, m = pref.veste * 4 + n;
-    root.dataset.veste = pref.veste; root.dataset.mazzo = pref.mazzo; ['felt', 'deep', 'soft', 'luce'].forEach((k, i) => root.style.setProperty('--' + k, f[i] || f[0]));
+    root.dataset.veste = pref.veste; root.dataset.mazzo = pref.mazzo; root.classList.toggle('vive', pref.mazzo > 6 && !!pref.vive); ['felt', 'deep', 'soft', 'luce'].forEach((k, i) => root.style.setProperty('--' + k, f[i] || f[0]));
     $('meta[name=theme-color]')?.setAttribute('content', f[0]);
     $('link[rel=manifest]')?.setAttribute('href', m ? `manifest-${m}.webmanifest` : 'manifest.webmanifest'); // nell'app installata Android colora la barra in basso dal manifest, non dalla pagina
   }
@@ -32,19 +32,33 @@
   document.addEventListener('pointerdown', () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch (e) { } });
   function ring() {
     if (pref.vibra) navigator.vibrate?.([110, 70, 110]);
+    if (buffo()) return prot('turno');
     if (!pref.suono || !audio || audio.state !== 'running') return;
     [[660, 0], [880, .14]].forEach(([f, d]) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + d; o.frequency.value = f; o.type = 'triangle'; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .3); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .32); });
   }
-  function prot(lungo = false) { // pernacchia fatta al momento: un ronzio che scende e tremola, ogni volta diverso
-    if (!pref.prot || !audio || audio.state !== 'running') return;
-    const t = audio.currentTime, d = (lungo ? .8 : .2) + Math.random() * .35, a = 95 + Math.random() * 70, o = audio.createOscillator(), z = audio.createOscillator(), zg = audio.createGain(), f = audio.createBiquadFilter(), g = audio.createGain();
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(a, t); o.frequency.linearRampToValueAtTime(a * 1.25, t + d * .25); o.frequency.exponentialRampToValueAtTime(a * .55, t + d); z.type = 'square'; z.frequency.setValueAtTime(30 + Math.random() * 14, t); z.frequency.linearRampToValueAtTime(16, t + d); zg.gain.value = a * .3; z.connect(zg).connect(o.frequency);
-    f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(380, t + d); f.Q.value = 5; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3, t + .02); g.gain.setValueAtTime(.3, t + d * .7); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(f).connect(g).connect(audio.destination); o.start(t); z.start(t); o.stop(t + d); z.stop(t + d);
+  /* Pernacchie fatte al momento, ognuna un po' diversa: [durata, nota, piega della nota, tremolio, quanto soffia, taglio dei toni alti] */
+  const ARIA = { soffio: [.16, 150, .8, 34, .5, 1500], secca: [.2, 130, .7, 38, .1, 1000], lunga: [.75, 105, .5, 26, .15, 800], tromba: [.42, 150, 1.9, 30, .05, 1500], fischio: [.38, 330, 2.1, 44, .1, 2600], bolla: [.4, 90, .8, 13, .25, 650], grossa: [.7, 72, .65, 21, .3, 600], finale: [1.5, 120, .4, 24, .35, 900] };
+  const buffo = () => pref.mazzo > 6 && !!pref.prot; // con questi mazzi le pernacchie prendono il posto dei suoni di base
+  let rumore = null;
+  function aria(nome, dopo = 0, forza = 1) {
+    if (!audio || audio.state !== 'running') return;
+    const caso = q => 1 + (Math.random() - .5) * q, [d0, n0, piega, tr, soffia, alti] = ARIA[nome], d = d0 * caso(.4), n = n0 * caso(.3), t = audio.currentTime + dopo, o = audio.createOscillator(), z = audio.createOscillator(), zg = audio.createGain(), f = audio.createBiquadFilter(), g = audio.createGain(), s = audio.createBufferSource(), sg = audio.createGain();
+    if (!rumore) { rumore = audio.createBuffer(1, audio.sampleRate, audio.sampleRate); const b = rumore.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1; }
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(n, t); o.frequency.linearRampToValueAtTime(n * caso(.3), t + d * .3); o.frequency.exponentialRampToValueAtTime(n * piega, t + d); z.type = 'square'; z.frequency.setValueAtTime(tr * caso(.3), t); z.frequency.linearRampToValueAtTime(tr * .55, t + d); zg.gain.value = n * .3; z.connect(zg).connect(o.frequency);
+    s.buffer = rumore; s.loop = true; sg.gain.value = soffia; s.connect(sg).connect(f); f.type = 'lowpass'; f.Q.value = 4; f.frequency.setValueAtTime(alti, t); f.frequency.linearRampToValueAtTime(alti * .45, t + d);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3 * forza, t + .02); g.gain.setValueAtTime(.3 * forza, t + d * .7); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(f).connect(g).connect(audio.destination); for (const x of [o, z, s]) { x.start(t); x.stop(t + d); }
+  }
+  const SCARTI = ['secca', 'lunga', 'tromba', 'bolla', 'raffica']; let ultimo = '';
+  function prot(mossa) { // ogni mossa ha la sua
+    if (!buffo() || document.hidden) return;
+    const raffica = (n, da = 0, k = 'secca') => { for (let i = 0; i < n; i++) aria(k, da + i * .13, .8); };
+    if (mossa === 'discard') { let x; do x = SCARTI[Math.random() * SCARTI.length | 0]; while (x === ultimo); ultimo = x; return x === 'raffica' ? raffica(3) : aria(x); }
+    ({ deal: () => { raffica(6); aria('grossa', .9); }, draw: () => aria('soffio', 0, .7), take: () => aria('fischio', 0, .8), meld: () => aria('tromba'), open: () => { aria('grossa'); aria('tromba', .75); }, attach: () => aria('bolla'), swap: () => { aria('fischio'); aria('secca', .42); }, close: () => { raffica(3); aria('finale', .45); }, turno: () => { aria('secca'); aria('tromba', .24); } })[mossa]?.();
   }
   function sbuffo(lungo) { // mazzi scherzosi: quando la carta e' arrivata sugli scarti esce la nuvoletta
     clearTimeout(sbuffo.t); if (pref.mazzo < 7) return;
     sbuffo.t = setTimeout(() => {
-      const r = $('.game .disc')?.getBoundingClientRect(); if (!r || document.hidden) return; prot(lungo); if (calm()) return;
+      const r = $('.game .disc')?.getBoundingClientRect(); if (!r || document.hidden) return; prot(lungo ? 'close' : 'discard'); if (calm()) return;
       $('#volo').insertAdjacentHTML('beforeend', Sederi.nuvola(pref.mazzo - 7)); const e = $('#volo').lastElementChild, w = r.width * (lungo ? 1.1 : .75); Object.assign(e.style, { width: w + 'px', left: r.x + r.width / 2 - w / 2 + 'px', top: r.y + r.height / 2 - w * .27 + 'px' });
       e.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: `translateY(${-r.height * .3}px) scale(1.06)`, opacity: 1, offset: .32 }, { transform: `translate(8px,${-r.height * .42}px)`, opacity: 1, offset: .58 }, { transform: `translate(20px,${-r.height * .7}px) scale(1.2)`, opacity: 0 }], { duration: 1000, easing: 'ease-out' }).onfinish = () => e.remove();
     }, 480);
@@ -143,10 +157,11 @@
     }
     if (old && seen !== k && p && old.gid === s.gid && old.round === s.round && (e.k === 'open' || e.k === 'meld')) flash(s.table.slice(old.table.length), p, e);
     if (old && seen !== k && page === 'game' && (e?.k === 'discard' || e?.k === 'close' && s.closer)) sbuffo(e.k === 'close');
+    else if (seen !== k && page === 'game' && e && (old || e.k === 'deal')) prot(e.k);
     if (seen !== k && page === 'game') fx = e?.k === 'deal' && (!old || old.gid !== s.gid || old.round !== s.round) ? { deal: true } : old ? { e, other: p && p.id !== me.id } : null;
     if (old && seen !== k && e?.k === 'close' && s.gain && p) party(p);
     const mineNow = () => s.phase === 'play' && s.players[s.turn].id === me.id && !s.players[s.turn].bot, before = old && old.gid === s.gid && old.round === s.round && old.phase === 'play' && old.players[old.turn].id === me.id;
-    if (seen !== k && page === 'game' && mineNow() && !before) setTimeout(ring, fx?.deal ? 1500 : 350);
+    if (seen !== k && page === 'game' && mineNow() && !before) setTimeout(ring, buffo() ? fx?.deal ? 2300 : 1300 : fx?.deal ? 1500 : 350);
     if (e?.k === 'deal') { clearTimeout(flash.t); $('#flash').classList.remove('s', 'fest'); }
     record(s);
     seen = k; if (ROOM) remember(); render(); drive();
@@ -243,7 +258,7 @@
   }
   function settings() {
     const seg = (k, list) => `<div class="seg">${list.map((t, v) => `<button data-set="${k}" data-v="${v}" aria-pressed="${pref[k in { felt: 1, back: 1 } ? own(k) : k] === v}">${t}</button>`).join('')}</div>`;
-    show(`<h2>Impostazioni</h2><h3>Veste</h3><div class="vesti">${['Attuale', 'Circolo elegante', 'Moderno pulito'].map((t, v) => `<button data-set="veste" data-v="${v}" aria-pressed="${pref.veste === v}"><span class="v${v}"><i>A<svg viewBox="0 0 100 100"><path d="${Carte.PIP[0]}"/></svg></i><i>K<svg viewBox="0 0 100 100"><path d="${Carte.PIP[3]}"/></svg></i></span>${t}</button>`).join('')}</div><h3>Tavolo</h3>${seg('felt', FELTS[pref.veste])}<h3>Mazzo di carte</h3><div class="vesti">${MAZZI.map(([t, f, c], v) => `<button data-set="mazzo" data-v="${v}" aria-pressed="${pref.mazzo === v}"><span class="mz"><i class="card" style='background:${Carte.backs[v][0]} 0/cover'></i>${[0, 51].map(k => `<svg class="card" viewBox="0 0 250 350" style="background:${c};font-family:${f}">${Carte.prova(k, v)}</svg>`).join('')}</span>${t}</button>`).join('')}</div>${pref.mazzo > 6 ? `<div><p class="small">Rumorini quando si scarta</p>${seg('prot', ['No', 'Sì'])}</div>` : ''}${mio()}<h3>Retro delle carte</h3><div class="backs ${pref.mazzo === 6 ? 'tre' : ''}">${(pref.mazzo === 6 ? ['Misto', 'Dorso 1', 'Dorso 2'] : ['Misto', 'Blu', 'Rosso', 'Verde', 'Nero']).map((t, v) => `<button data-set="back" data-v="${v}" aria-pressed="${pref[own('back')] === v}"><span>${(v ? [v - 1] : [0, 1]).map(i => `<i class="card back d${i}"></i>`).join('')}</span>${t}</button>`).join('')}</div><h3>Quando tocca a te</h3><div class="row"><div><p class="small">Suono</p>${seg('suono', ['No', 'Sì'])}</div><div><p class="small">Vibrazione</p>${seg('vibra', ['No', 'Sì'])}</div></div>${navigator.vibrate ? '' : '<p class="small">Questo telefono non permette la vibrazione dal browser: usa il suono.</p>'}<button class="main" data-a="close">Fatto</button>`, 'set');
+    show(`<h2>Impostazioni</h2><h3>Veste</h3><div class="vesti">${['Attuale', 'Circolo elegante', 'Moderno pulito'].map((t, v) => `<button data-set="veste" data-v="${v}" aria-pressed="${pref.veste === v}"><span class="v${v}"><i>A<svg viewBox="0 0 100 100"><path d="${Carte.PIP[0]}"/></svg></i><i>K<svg viewBox="0 0 100 100"><path d="${Carte.PIP[3]}"/></svg></i></span>${t}</button>`).join('')}</div><h3>Tavolo</h3>${seg('felt', FELTS[pref.veste])}<h3>Mazzo di carte</h3><div class="vesti">${MAZZI.map(([t, f, c], v) => `<button data-set="mazzo" data-v="${v}" aria-pressed="${pref.mazzo === v}"><span class="mz"><i class="card" style='background:${Carte.backs[v][0]} 0/cover'></i>${[0, 51].map(k => `<svg class="card" viewBox="0 0 250 350" style="background:${c};font-family:${f}">${Carte.prova(k, v)}</svg>`).join('')}</span>${t}</button>`).join('')}</div>${pref.mazzo > 6 ? `<div class="row"><div><p class="small">Carte vive</p>${seg('vive', ['No', 'Sì'])}</div><div><p class="small">Pernacchie</p>${seg('prot', ['No', 'Sì'])}</div></div><p class="small">Le pernacchie prendono il posto dei suoni di base finché usi questo mazzo.</p>` : ''}${mio()}<h3>Retro delle carte</h3><div class="backs ${pref.mazzo === 6 ? 'tre' : ''}">${(pref.mazzo === 6 ? ['Misto', 'Dorso 1', 'Dorso 2'] : ['Misto', 'Blu', 'Rosso', 'Verde', 'Nero']).map((t, v) => `<button data-set="back" data-v="${v}" aria-pressed="${pref[own('back')] === v}"><span>${(v ? [v - 1] : [0, 1]).map(i => `<i class="card back d${i}"></i>`).join('')}</span>${t}</button>`).join('')}</div><h3>Quando tocca a te</h3><div class="row"><div><p class="small">Suono</p>${seg('suono', ['No', 'Sì'])}</div><div><p class="small">Vibrazione</p>${seg('vibra', ['No', 'Sì'])}</div></div>${navigator.vibrate ? '' : '<p class="small">Questo telefono non permette la vibrazione dal browser: usa il suono.</p>'}<button class="main" data-a="close">Fatto</button>`, 'set');
   }
   function party(p) { // festa per chi chiude la mano
     const f = $('#flash'), mineWin = p.id === me.id, over = G.phase === 'over' && G.winner === p.id;
@@ -507,7 +522,8 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
       if (d.set === 'felt') dress();
       if (d.set === 'back' && $('.stock .back')) $('.stock .back').className = 'card back d' + deck(G.stock[G.stock.length - 1]);
       if (d.set === 'suono' && pref.suono || d.set === 'vibra' && pref.vibra) ring();
-      if (d.set === 'prot') prot();
+      if (d.set === 'prot') prot('discard');
+      if (d.set === 'vive') dress();
     }
     else if (d.m && $('.game')?.contains(t)) { if (sel.length) doAttach(+d.m, sel); else if (myTurn() && G.drawn) toast('Scegli prima una carta dalla mano'); }
   });
