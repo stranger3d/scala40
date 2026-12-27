@@ -12,7 +12,7 @@
     const r = indexedDB.open(nomeDb, 1); r.onupgradeneeded = () => r.result.createObjectStore(tab); r.onerror = () => no(r.error);
     r.onsuccess = () => { const t = r.result.transaction(tab, 'readwrite'), q = fn(t.objectStore(tab)); t.oncomplete = () => { r.result.close(); ok(q.result); }; t.onerror = t.onabort = () => { r.result.close(); no(t.error); }; };
   });
-  const C = Array(56).fill(null); // { img: ritaglio, foto: la carta con un po' di tavolo intorno, p: i suoi angoli, male: foto mossa }
+  const C = Array(56).fill(null); // { img: la carta finita, sorg: l'immagine che ci sta dentro, v: zoom e posizione, file: il file intero se la carta e' stata ritagliata da li', male: foto mossa }
   const url = []; const salva = k => base('creamazzo', 'carte', s => s.put(C[k], k)).catch(() => toast('Non c\'è più spazio sul telefono'));
   function metti(k, c) { if (url[k]) URL.revokeObjectURL(url[k]); C[k] = c; url[k] = c && URL.createObjectURL(c.img); salva(k); }
   const fatte = () => C.filter(Boolean).length, piene = s => posti(s).every(k => C[k]), prossimo = () => [0, 1, 2, 3, 4].find(s => !piene(s)) ?? -1;
@@ -33,20 +33,30 @@
   async function carta(cv, dati, p, k) {
     const o = pulisci(raddrizza(dati, stringi(p)), k > 53), c = tela(400, 560), g = c.getContext('2d'); g.putImageData(o, 0, 0);
     g.globalCompositeOperation = 'destination-in'; g.beginPath(); g.roundRect(0, 0, 400, 560, 28); g.fill();
-    const xs = p.map(q => q[0]), ys = p.map(q => q[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), x = Math.max(0, Math.min(...xs) - w * .16), y = Math.max(0, Math.min(...ys) - h * .12), W = Math.min(cv.width - x, w * 1.32), H = Math.min(cv.height - y, h * 1.24), z = Math.min(1, 800 / H), f = tela(W * z, H * z);
-    f.getContext('2d').drawImage(cv, x, y, W, H, 0, 0, f.width, f.height);
-    return { img: await blob(c), foto: await blob(f, .85), p: p.map(q => [(q[0] - x) * z, (q[1] - y) * z]), male: k < 54 && nitida(o) < .3 };
+    return { img: await blob(c), male: k < 54 && nitida(o) < .3 };
   }
   async function daFile(file) { // un file: la carta gia' ritagliata oppure la foto di una carta
     const u = URL.createObjectURL(file), i = new Image(); i.src = u; try { await i.decode(); } finally { URL.revokeObjectURL(u); }
-    const z = Math.min(1, 2400 / Math.max(i.naturalWidth, i.naturalHeight)) || 1, c = tela((i.naturalWidth || 500) * z, (i.naturalHeight || 700) * z), g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height); return c;
+    const z = Math.min(1, 2400 / Math.max(i.naturalWidth, i.naturalHeight)) || 1, c = tela((i.naturalWidth || 500) * z, (i.naturalHeight || 700) * z), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0, c.width, c.height); return c;
   }
-  const tutta = c => [[0, 0], [c.width, 0], [c.width, c.height], [0, c.height]];
-  async function unaDaTela(c, k) {
-    const r = c.width / c.height, q = trova(c, null, k > 53).sort((a, b) => area(b.p) - area(a.p))[0], d = c.getContext('2d').getImageData(0, 0, c.width, c.height);
-    if (!q && r > .6 && r < .8) { const o = tela(400, 560); o.getContext('2d').drawImage(c, 0, 0, 400, 560); return { img: await blob(o), foto: await blob(c, .85), p: tutta(c), male: false }; } // gia' ritagliata: si tiene com'e'
-    const w = c.width, h = c.height, L = Math.min(w * .7, h * .5); return q ? carta(c, d, q.p, k) : { ...await carta(c, d, [[w / 2 - L / 2, h / 2 - L * .7], [w / 2 + L / 2, h / 2 - L * .7], [w / 2 + L / 2, h / 2 + L * .7], [w / 2 - L / 2, h / 2 + L * .7]], k), male: true };
+  async function unaDaTela(c, k) { // se nella foto si vede la carta su un tavolo la ritaglia, altrimenti tiene il file intero
+    const b = tela(c.width, c.height), g = b.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, b.width, b.height); g.drawImage(c, 0, 0);
+    const q = trova(b, null, k > 53).sort((a, b) => area(b.p) - area(a.p))[0], z = Math.min(1, 1200 / Math.max(c.width, c.height)), f = tela(c.width * z, c.height * z); f.getContext('2d').drawImage(c, 0, 0, f.width, f.height); const file = await blob(f);
+    return q ? { ...await carta(b, g.getImageData(0, 0, b.width, b.height), q.p, k), file } : intera(file);
   }
+  /* La cornice della carta e' fissa: dentro l'immagine si ingrandisce e si sposta, il resto prende il colore del suo bordo. */
+  const FERMA = { z: 1, x: 0, y: 0 };
+  async function interno(b) {
+    const i = await createImageBitmap(b), c = tela(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); i.close();
+    const W = 50, H = 70, m = tela(W, H), n = m.getContext('2d', { willReadFrequently: true }); n.drawImage(c, 0, 0, W, H); const d = n.getImageData(0, 0, W, H).data, px = (x, y) => [...d.subarray((y * W + x) * 4, (y * W + x) * 4 + 4)], orlo = [];
+    for (let x = 6; x < W - 6; x++) orlo.push(px(x, 1), px(x, H - 2)); for (let y = 8; y < H - 8; y++) orlo.push(px(1, y), px(W - 2, y));
+    const pieni = orlo.filter(q => q[3] > 200), col = pieni.length ? [0, 1, 2].map(j => pieni.map(q => q[j]).sort((a, b) => a - b)[pieni.length >> 1]) : [255, 255, 255];
+    if (c.width / c.height > .6 && c.width / c.height < .8 && [[0, 0], [W - 1, 0], [0, H - 1], [W - 1, H - 1]].every(([x, y]) => { const q = px(x, y); return q[3] > 200 && Math.hypot(q[0] - col[0], q[1] - col[1], q[2] - col[2]) > 60; })) { g.globalCompositeOperation = 'destination-in'; g.beginPath(); g.roundRect(0, 0, c.width, c.height, c.width * .1); g.fill(); } // angoli tondi su sfondo di un altro colore
+    return { c, col: `rgb(${col})`, s: Math.min(400 / c.width, 560 / c.height), pieno: Math.max(400 / c.width, 560 / c.height) / Math.min(400 / c.width, 560 / c.height) };
+  }
+  function componi(g, n, v) { const w = n.c.width * n.s * v.z, h = n.c.height * n.s * v.z; g.fillStyle = n.col; g.fillRect(0, 0, 400, 560); g.imageSmoothingQuality = 'high'; g.drawImage(n.c, 200 + v.x - w / 2, 280 + v.y - h / 2, w, h); }
+  async function finita(n, v) { const c = tela(400, 560), g = c.getContext('2d'); g.beginPath(); g.roundRect(0, 0, 400, 560, 28); g.clip(); componi(g, n, v); return blob(c); }
+  const intera = async sorg => ({ img: await finita(await interno(sorg), FERMA), sorg, v: FERMA, male: false });
   const area = p => Math.abs(p.reduce((a, q, i) => a + q[0] * p[(i + 1) % 4][1] - p[(i + 1) % 4][0] * q[1], 0)) / 2;
   // dal nome del file: "cuori_5.png", "5H.jpg", "re di picche", "QS", "jolly2", "dorso"
   function indovina(n) {
@@ -123,7 +133,7 @@
     await dorme(n ? 1500 : 900); if (g !== giro) return; const p = [1, 2, 3, 4].map(i => (seme + i) % 5).find(s => !piene(s)); p === undefined || fatte() === 56 ? tavola() : scatta(p);
   }
   async function daFoto([f]) { // la foto di un seme gia' fatta
-    const g = giro; if (sola !== null) { const k = sola; try { metti(k, await unaDaTela(await daFile(f), k)); tavola(); apriCarta(k); } catch (e) { toast('Questa immagine non si apre.'); } return; }
+    const g = giro; if (sola !== null) { const k = sola; try { metti(k, await unaDaTela(await daFile(f), k)); tavola(); await zoom(k); } catch (e) { toast('Questa immagine non si apre.'); } return; }
     occupato = true; try { toast('Cerco le carte…'); const c = await daFile4k(f), q = ordina(trova(c, null, scure())), n = quante(seme); if (q.length !== n) return toast(`Nella foto vedo ${q.length} carte su ${n}. Devono essere staccate tra loro.`, 3600); await arrivano(c, q, null, g); } catch (e) { toast('Questa immagine non si apre.'); } finally { occupato = false; }
   }
   async function daFile4k(f) { const i = await createImageBitmap(f), z = Math.min(1, 4096 / Math.max(i.width, i.height)), c = tela(i.width * z, i.height * z); c.getContext('2d', { willReadFrequently: true }).drawImage(i, 0, 0, c.width, c.height); i.close(); return c; }
@@ -142,15 +152,22 @@
   }
   function apriCarta(k) {
     const c = C[k]; $('#sheet').dataset.k = k;
-    show(`<div class="testa"><h2>${nome(k)}</h2><div><button data-a="prima" aria-label="Carta precedente">‹</button><button data-a="dopo" aria-label="Carta successiva">›</button><button data-a="chiudi" aria-label="Chiudi">×</button></div></div>${c?.male ? '<p>È venuta mossa o non ho trovato bene i bordi.</p>' : ''}<div class="una">${posto(k).replace(' male', '')}<div><button class="blu" data-a="rifai">${c ? 'Rifai la foto' : 'Scatta la foto'}</button><button data-a="uno">Scegli un file</button>${c ? `<button data-a="bordi">Regola i bordi</button>${c.male ? '<button data-a="tieni">Tienila così</button>' : ''}` : ''}</div></div>${posti(Math.min(4, k / 13 | 0)).filter(i => C[i]?.male).length > 2 ? '<button data-a="seme">Rifai tutto il seme</button>' : ''}`);
+    show(`<div class="testa"><h2>${nome(k)}</h2><div><button data-a="prima" aria-label="Carta precedente">‹</button><button data-a="dopo" aria-label="Carta successiva">›</button><button data-a="chiudi" aria-label="Chiudi">×</button></div></div>${c?.male ? '<p>È venuta mossa.</p>' : ''}<div class="una">${posto(k).replace(' male', '')}<div><button class="blu" data-a="uno">Scegli un file</button><button data-a="rifai">${c ? 'Rifai la foto' : 'Scatta la foto'}</button>${c ? `<button data-a="zoom">Zoom e posizione</button>${c.male ? '<button data-a="tieni">Tienila così</button>' : ''}` : ''}</div></div>${posti(Math.min(4, k / 13 | 0)).filter(i => C[i]?.male).length > 2 ? '<button data-a="seme">Rifai tutto il seme</button>' : ''}`);
   }
-  async function bordi(k) { // i quattro angoli si trascinano a mano
-    const b = await createImageBitmap(C[k].foto), c = tela(b.width, b.height); c.getContext('2d', { willReadFrequently: true }).drawImage(b, 0, 0); const P = C[k].p.map(q => [...q]), r = Math.min((Math.min(innerWidth, 560) - 56) / c.width, innerHeight * .58 / c.height);
-    show(`<h2>${nome(k)}</h2><p>Trascina i quattro punti sugli angoli della carta.</p><div class="angoli" style="width:${c.width * r}px;height:${c.height * r}px"><svg viewBox="0 0 ${c.width} ${c.height}"><polygon fill="#54d69b22" stroke="#54d69b" stroke-width="${3 / r}"/>${P.map((_, i) => `<g data-i="${i}"><circle r="${26 / r}" fill="#0000"/><circle r="${9 / r}" fill="#fff" stroke="#1d446e" stroke-width="${3 / r}"/></g>`).join('')}</svg></div><button class="blu" data-a="fattobordi">Va bene</button><button data-a="annullabordi">Annulla</button>`);
-    const box = $('.angoli'), svg = box.querySelector('svg'); box.prepend(c); const dis = () => { svg.querySelector('polygon').setAttribute('points', P.map(q => q.join()).join(' ')); svg.querySelectorAll('g').forEach((g, i) => g.setAttribute('transform', `translate(${P[i]})`)); }; dis(); let i = -1;
-    const xy = e => { const t = box.getBoundingClientRect(); return [Math.min(Math.max((e.clientX - t.x) / r, 0), c.width), Math.min(Math.max((e.clientY - t.y) / r, 0), c.height)]; };
-    svg.onpointerdown = e => { const m = xy(e); i = P.map((q, j) => [Math.hypot(q[0] - m[0], q[1] - m[1]), j]).sort((a, b) => a[0] - b[0])[0][1]; svg.setPointerCapture(e.pointerId); }; svg.onpointermove = e => { if (i >= 0) { P[i] = xy(e); dis(); } }; svg.onpointerup = svg.onpointercancel = () => { i = -1; };
-    bordi.fatto = async () => { const n = await carta(c, c.getContext('2d').getImageData(0, 0, c.width, c.height), P, k); metti(k, { ...n, foto: C[k].foto, p: P, male: false }); tavola(); apriCarta(k); };
+  async function zoom(k) {
+    let c = C[k], n = await interno(c.sorg || c.img), v = { ...(c.v || FERMA) }, moto = 0; 
+    show(`<h2>${nome(k)}</h2><p>Ingrandisci e sposta con le dita.</p><div class="vassoio"><canvas width="400" height="560" aria-label="${nome(k)}"></canvas></div><input type="range" min="-1" max="2" step=".01" aria-label="Zoom"><div class="due"><button data-a="zintera">Intera</button><button data-a="zpiena">Riempi</button></div>${c.file ? '<button data-a="zfile">Usa tutta l\'immagine</button>' : ''}<div class="due"><button data-a="zannulla">Annulla</button><button class="blu" data-a="zfatto">Va bene</button></div>`);
+    const q = $('.vassoio'), t = q.firstChild, g = t.getContext('2d'), barra = $('#sheet input'), dita = new Map();
+    const pezzi = () => { const r = $('[data-a=zintera]')?.parentNode; if (r) r.hidden = n.pieno < 1.02; }; pezzi();
+    const dis = () => { v.z = Math.min(4, Math.max(.5, v.z)); const X = (400 + n.c.width * n.s * v.z) * .4, Y = (560 + n.c.height * n.s * v.z) * .4; v.x = Math.min(X, Math.max(-X, v.x)); v.y = Math.min(Y, Math.max(-Y, v.y)); barra.value = Math.log2(v.z); componi(g, n, v); }; dis();
+    const verso = (f, ms = 300) => { const da = { ...v }, id = ++moto, t0 = performance.now(); if (calmo) { v = { ...f }; return dis(); } const passo = o => { if (id !== moto) return; const u = Math.min(1, Math.max(0, (o - t0) / ms)), e = u === 1 ? 1 : 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2; for (const a of ['z', 'x', 'y']) v[a] = da[a] + (f[a] - da[a]) * e; dis(); if (u < 1) requestAnimationFrame(passo); }; requestAnimationFrame(passo); }; // molla morbida
+    const xy = e => { const b = t.getBoundingClientRect(), r = 400 / b.width; return [(e.clientX - b.x) * r - 200, (e.clientY - b.y) * r - 280]; }, ingrandisci = (z, [x, y]) => { z = Math.min(4, Math.max(.5, z)); const r = z / v.z; v.x = x - (x - v.x) * r; v.y = y - (y - v.y) * r; v.z = z; }; // il punto sotto le dita resta sotto le dita
+    q.onpointerdown = e => { moto++; q.setPointerCapture(e.pointerId); dita.set(e.pointerId, xy(e)); };
+    q.onpointermove = e => { if (!dita.has(e.pointerId)) return; const P = [...dita.values()], m = L => L.reduce((a, b) => [a[0] + b[0] / L.length, a[1] + b[1] / L.length], [0, 0]), a = m(P); dita.set(e.pointerId, xy(e)); const Q = [...dita.values()], b = m(Q); v.x += b[0] - a[0]; v.y += b[1] - a[1]; if (Q.length > 1) { const l = L => Math.hypot(L[0][0] - L[1][0], L[0][1] - L[1][1]); ingrandisci(v.z * l(Q) / Math.max(1, l(P)), b); } dis(); };
+    q.onpointerup = q.onpointercancel = e => { dita.delete(e.pointerId); if (!dita.size && (v.x || v.y) && Math.abs(v.x) < 9 && Math.abs(v.y) < 9) verso({ z: v.z, x: 0, y: 0 }, 180); }; // quasi al centro: si centra da sola
+    q.onwheel = e => { e.preventDefault(); moto++; ingrandisci(v.z * 2 ** (-e.deltaY / 500), xy(e)); dis(); }; barra.oninput = () => { moto++; ingrandisci(2 ** +barra.value, [0, 0]); dis(); };
+    zoom.vai = z => verso({ z: z ? n.pieno : 1, x: 0, y: 0 }); zoom.file = async () => { c = await intera(c.file); n = await interno(c.sorg); v = { ...FERMA }; $('[data-a=zfile]').remove(); pezzi(); dis(); };
+    zoom.fatto = async () => { moto++; const N = { ...c, sorg: c.sorg || c.img, v, male: false }; N.img = await finita(n, v); metti(k, N); tavola(); apriCarta(k); };
   }
 
   /* ---------- Al gioco ---------- */
@@ -168,13 +185,13 @@
   /* ---------- Tocchi ---------- */
   const A = {
     tavola, scatta: () => scatta(), riprova: () => scatta(seme, sola), scatto: () => prendi(giro), foto: () => scegli(false, daFoto), file: () => scegli(true, tantiFile), manda, chiudi,
-    rifai: k => { chiudi(); scatta(Math.min(4, k / 13 | 0), k); }, uno: k => scegli(false, async ([f]) => { try { metti(k, await unaDaTela(await daFile(f), k)); tavola(); apriCarta(k); } catch (e) { toast('Questa immagine non si apre.'); } }),
-    seme: k => { chiudi(); scatta(Math.min(4, k / 13 | 0)); }, bordi, fattobordi: () => bordi.fatto(), annullabordi: apriCarta, tieni: k => { metti(k, { ...C[k], male: false }); chiudi(); tavola(); }, prima: k => apriCarta((k + 55) % 56), dopo: k => apriCarta((k + 1) % 56),
+    rifai: k => { chiudi(); scatta(Math.min(4, k / 13 | 0), k); }, uno: k => scegli(false, async ([f]) => { try { metti(k, await unaDaTela(await daFile(f), k)); tavola(); await zoom(k); } catch (e) { toast('Questa immagine non si apre.'); } }),
+    seme: k => { chiudi(); scatta(Math.min(4, k / 13 | 0)); }, zoom, zintera: () => zoom.vai(0), zpiena: () => zoom.vai(1), zfile: () => zoom.file(), zfatto: () => zoom.fatto(), zannulla: apriCarta, tieni: k => { metti(k, { ...C[k], male: false }); chiudi(); tavola(); }, prima: k => apriCarta((k + 55) % 56), dopo: k => apriCarta((k + 1) % 56),
     nuovo: () => show('<h2>Ricominciare da capo?</h2><p>Le carte fotografate si cancellano da qui. Il mazzo già mandato al gioco resta.</p><button class="blu" data-a="nuovosi">Ricomincia</button><button data-a="chiudi">Annulla</button>'),
     nuovosi: async () => { url.forEach(u => u && URL.revokeObjectURL(u)); url.length = 0; C.fill(null); await base('creamazzo', 'carte', s => s.clear()); chiudi(); scatta(0); },
   };
   document.addEventListener('click', e => { if (e.target.id === 'sheet') return chiudi(); const t = e.target.closest('[data-a],[data-seme],button[data-k]'); if (!t || t.disabled) return; const d = t.dataset; if (d.seme) { if (!occupato) scatta(+d.seme); } else if (d.a) { if (d.a === 'tavola' && occupato) return; A[d.a](+$('#sheet').dataset.k); } else apriCarta(+d.k); });
-  window.indietro = () => { if (!$('#sheet').hidden) { $('[data-a=annullabordi]') ? apriCarta(+$('#sheet').dataset.k) : chiudi(); return true; } if (vista === 'scatta' && fatte()) { tavola(); return true; } return false; };
+  window.indietro = () => { if (!$('#sheet').hidden) { $('[data-a=zannulla]') ? apriCarta(+$('#sheet').dataset.k) : chiudi(); return true; } if (vista === 'scatta' && fatte()) { tavola(); return true; } return false; };
 
   /* ---------- Avvio ---------- */
   base('creamazzo', 'carte', s => { const r = { result: [] }, q = s.openCursor(); q.onsuccess = () => { const c = q.result; if (c) { r.result.push([c.key, c.value]); c.continue(); } }; return r; }).then(L => L.forEach(([k, c]) => { if (c) { C[k] = c; url[k] = URL.createObjectURL(c.img); } })).catch(() => { }).then(() => fatte() ? tavola() : scatta(0));
