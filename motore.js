@@ -80,6 +80,8 @@ const Motore = (() => {
   }
   const player = (s, id) => s.players.find(p => p.id === id);
   const minLeft = p => p.turns ? 1 : 2; // al primo giro non si puo' chiudere
+  const scoperta = s => !s.drawn && s.disc.length === 1 && s.players.every(p => p.out || !p.turns); // inizio mano: chi pesca per primo puo' prendere la carta scoperta anche senza aver aperto
+  const canTake = (s, id) => player(s, id).opened || scoperta(s);
   const canDiscard = (s, id, c) => {
     if (player(s, id).opened) return true;
     const ok = x => !isJ(x) && !s.table.some(m => attach(m, x).length);
@@ -99,7 +101,7 @@ const Motore = (() => {
       hand.push(s.stock.pop()); refill(s); s.drawn = 'stock'; s.snap = save(s); s.ev = { k: 'draw', p: id };
     } else if (a.k === 'take') {
       if (s.drawn) err('Hai già pescato');
-      if (!p.opened) err('Prima di aprire si pesca solo dal mazzo');
+      if (!canTake(s, id)) err('Prima di aprire si pesca solo dal mazzo');
       if (!s.disc.length) err('Non ci sono scarti');
       const c = s.disc[s.disc.length - 1];
       s.snap = save(s); s.disc.pop(); hand.push(c); s.must = null; s.took = c; s.drawn = 'disc'; s.ev = { k: 'take', p: id, c };
@@ -231,9 +233,10 @@ const Motore = (() => {
     const p = player(s, id), hand = s.hands[id], left = minLeft(p);
     if (!s.drawn) {
       const c = s.disc[s.disc.length - 1];
+      if (!p.opened && scoperta(s)) return { k: isJ(c) || solve([...hand, c], 'hand').v > solve(hand, 'hand').v ? 'take' : 'draw' }; // la scoperta serve se e' un jolly o completa una combinazione
       return p.opened && c !== undefined && use({ ...s, hands: { ...s.hands, [id]: [...hand, c] } }, id, c) ? { k: 'take' } : { k: 'draw' };
     }
-    const u = hand.includes(s.took) && use(s, id, s.took); if (u) return u; // il computer raccoglie lo scarto solo per usarlo, senno' due avversari se lo passerebbero all'infinito
+    const u = p.opened && hand.includes(s.took) && use(s, id, s.took); if (u) return u; // il computer raccoglie lo scarto solo per usarlo, senno' due avversari se lo passerebbero all'infinito
     const b = fit(hand, left, p.opened ? 'hand' : 'open');
     if (b.g.length && (p.opened || b.g.reduce((t, g) => t + g.v, 0) >= 40)) return { k: 'meld', groups: b.g.map(g => ({ cards: g.cards })) };
     if (p.opened) {
@@ -281,6 +284,6 @@ const Motore = (() => {
     return out;
   }
   const combos = cards => solve([...cards].sort((a, b) => a - b), 'hand').g.map(g => options(g.cards)[0]); // le combinazioni gia' pronte in mano
-  return { almost, combos, isJ, suit, rank, SUITS, RANKS, points, options, value, attach, newGame, deal, act, close, bot, valid, canDiscard, player, shuffle, minLeft };
+  return { almost, combos, isJ, suit, rank, SUITS, RANKS, points, options, value, attach, newGame, deal, act, close, bot, valid, canDiscard, canTake, player, shuffle, minLeft };
 })();
 if (typeof module !== 'undefined') module.exports = Motore;
