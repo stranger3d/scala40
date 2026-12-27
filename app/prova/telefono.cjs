@@ -15,11 +15,15 @@ const sh = c => execSync('adb ' + c).toString(), dorme = ms => new Promise(r => 
   const m = await misure(); console.log('home', JSON.stringify(m)); A(Math.abs(m.finestra[1] - m.schermo[1]) <= 1, 'non e\' a schermo intero');
   const tocca = s => p.evaluate(s => { const e = document.querySelector(s); if (!e) throw Error('manca ' + s); e.click(); }, s);
   await p.evaluate(() => { const i = document.querySelector('#name'); i.value = 'Luca'; i.dispatchEvent(new Event('input', { bubbles: true })); });
-  await tocca('[data-a=solo]'); await dorme(6000); foto('3-tavolo'); A.equal(await p.locator('.hc').count(), 13); console.log('contro il computer: 13 carte in mano');
+  await tocca('[data-a=solo]'); await dorme(12000); foto('3-tavolo'); A.equal(await p.locator('.hc').count(), 13); console.log('contro il computer: 13 carte in mano');
   await tocca('[data-a=menu]'); await dorme(700); A(await p.locator('#sheet').isVisible()); sh('shell input keyevent 4'); await dorme(900); A(!await p.locator('#sheet').isVisible(), 'Indietro non chiude la finestra'); console.log('Indietro chiude la finestra');
-  sh('shell settings put system accelerometer_rotation 0'); sh('shell settings put system user_rotation 1'); await dorme(3500); foto('4-orizzontale'); console.log('orizzontale', JSON.stringify(await misure())); A(await p.locator('.lati').count());
+  sh('shell settings put system accelerometer_rotation 0'); sh('shell settings put system user_rotation 1'); await dorme(5000); foto('4-orizzontale'); console.log('orizzontale', JSON.stringify(await misure())); A(await p.locator('.lati').count());
   sh('shell settings put system user_rotation 0'); await dorme(2500);
   sh('shell input keyevent 4'); await dorme(1500); A(!/mResumedActivity.*scala40|topResumedActivity.*scala40/.test(sh('shell dumpsys activity activities')), 'Indietro non mette l\'app da parte'); sh('shell am start -n io.github.stranger3d.scala40/.MainActivity'); await dorme(2500); A.equal(await p.locator('.hc').count(), 13); console.log('uscita e rientro: partita ancora li\'');
+  foto('8-tavolo-dopo');
+  // la scelta del file apre quella di Android
+  await tocca('[data-a=menu]'); await dorme(600); await tocca('#sheet [data-a=settings]'); await dorme(900); await tocca('#sheet [data-a=mazzo]'); await dorme(600); await tocca('#sheet [data-a=scegli]'); await dorme(3500); foto('8b-file');
+  A(/documentsui|photopicker|mediaprovider/i.test(sh('shell dumpsys activity activities').match(/topResumedActivity.*/)?.[0] || ''), 'la scelta del file non si apre'); console.log('scelta del file aperta'); sh('shell input keyevent 4'); await dorme(1200); sh('shell am start -n io.github.stranger3d.scala40/.MainActivity'); await dorme(800);
   // stanza con gli amici sulla rete vera
   await p.evaluate(() => { location.hash = 'PROVA' + Math.random().toString(36).slice(2, 7).toUpperCase(); }); await dorme(9000); foto('5-stanza');
   const nota = await p.evaluate(() => document.querySelector('.home').innerText); console.log('stanza collegata', !/Mi collego|collegamento/i.test(nota)); A(!/Mi collego/i.test(nota), nota);
