@@ -37,17 +37,23 @@
     [[660, 0], [880, .14]].forEach(([f, d]) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + d; o.frequency.value = f; o.type = 'triangle'; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .3); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .32); });
   }
   const comico = () => pref.mazzo > 6 && pref.mazzo < 10, buffo = () => comico() && !!pref.prot; // con questi mazzi le pernacchie prendono il posto dei suoni di base
-  function aria(nome, dopo = 0, forza = 1) { // calcolata al momento in pernacchie.js: non ne esce mai una uguale all'altra
+  let canto = null;
+  function aria(nome, dopo = 0, forza = 1, canzone = false) { // calcolata al momento in pernacchie.js: non ne esce mai una uguale all'altra
     if (!audio || audio.state !== 'running') return;
-    const y = Pernacchie.fai(nome), b = audio.createBuffer(1, y.length, 22050), s = audio.createBufferSource(), g = audio.createGain();
-    b.copyToChannel(y, 0); s.buffer = b; g.gain.value = .75 * forza; s.connect(g).connect(audio.destination); s.start(audio.currentTime + dopo);
+    const y = canzone ? Pernacchie.canta(nome) : Pernacchie.fai(nome), b = audio.createBuffer(1, y.length, 22050), s = audio.createBufferSource(), g = audio.createGain();
+    b.copyToChannel(y, 0); s.buffer = b; g.gain.value = .75 * forza; s.connect(g).connect(audio.destination); s.start(audio.currentTime + dopo); if (canzone) canto = { s, g };
   }
+  function finale() { // chiusa la mano: una canzoncina allegra a chi vince, una mogia agli altri; piu' lunga se e' finita la partita
+    const fine = G.phase === 'over' && G.winner, bene = (fine || G.closer) === me.id; raffica(2);
+    aria((fine ? '' : 'mano') + (fine ? bene ? 'vinta' : 'persa' : bene ? 'Vinta' : 'Persa'), .4, 1, true);
+  }
+  const raffica = (n, da = 0, k = 'secca') => { for (let i = 0; i < n; i++) aria(k, da + i * .13, .8); };
   const SCARTI = ['secca', 'lunga', 'tromba', 'bolla', 'raffica']; let ultimo = '';
   function prot(mossa) { // ogni mossa ha la sua
     if (!buffo() || document.hidden) return;
-    const raffica = (n, da = 0, k = 'secca') => { for (let i = 0; i < n; i++) aria(k, da + i * .13, .8); };
+    if (canto) { canto.g.gain.setTargetAtTime(0, audio.currentTime, .02); canto.s.stop(audio.currentTime + .15); canto = null; } // una mossa nuova interrompe la canzoncina
     if (mossa === 'discard') { let x; do x = SCARTI[Math.random() * SCARTI.length | 0]; while (x === ultimo); ultimo = x; return x === 'raffica' ? raffica(3) : aria(x); }
-    ({ deal: () => { raffica(6); aria('grossa', .9); }, draw: () => aria('soffio', 0, .7), take: () => aria('fischio', 0, .8), meld: () => aria('tromba'), open: () => { aria('grossa'); aria('tromba', .75); }, attach: () => aria('bolla'), swap: () => { aria('fischio'); aria('secca', .42); }, close: () => { raffica(3); aria('finale', .45); }, turno: () => { aria('secca'); aria('tromba', .24); } })[mossa]?.();
+    ({ deal: () => { raffica(6); aria('grossa', .9); }, draw: () => aria('soffio', 0, .7), take: () => aria('fischio', 0, .8), meld: () => aria('cala' + (1 + Math.random() * 3 | 0), 0, 1, true), open: () => aria('apre', 0, 1, true), attach: () => aria('bolla'), swap: () => aria('ruba', 0, 1, true), close: finale, turno: () => { aria('secca'); aria('tromba', .24); } })[mossa]?.();
   }
   function sbuffo(lungo) { // mazzi scherzosi: quando la carta e' arrivata sugli scarti esce la nuvoletta
     clearTimeout(sbuffo.t); if (!comico()) return;
