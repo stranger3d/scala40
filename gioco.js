@@ -233,20 +233,22 @@
     if (!M.player(s, me.id) || s.phase === 'play' || !s.gain) return;
     if (unisci([{ gid: s.gid, net: !!ROOM, win: s.phase === 'over' ? s.winner : null, pl: s.players.map(p => ({ id: p.id, n: p.name, c: p.closed || 0 })), me: me.id }])) spedisci();
   }
-  function comuni() { // le partite con almeno due di quelli che sono in questa stanza
+  function comuni(soli = true) { // le partite con almeno due di quelli che sono in questa stanza
     const qui = new Set([...(net?.players() || []), ...(G?.players || [])].map(p => nomeK(p.name)));
-    return storia().filter(g => g.net && g.pl.filter(p => qui.has(nomeK(p.n))).length > 1);
+    return storia().filter(g => g.net && (soli && qui.size < 2 || g.pl.filter(p => qui.has(nomeK(p.n))).length > 1)); // non ancora collegato: le mostra tutte, ma non le spedisce
   }
   let spedita = '', timbro;
   function spedisci() {
     clearTimeout(timbro); if (!ROOM) return;
     timbro = setTimeout(() => {
       if (!net?.live() || !(mine() || net.players().some(p => p.id === me.id))) return;
-      const L = comuni().slice(-150).map(({ gid, win, pl }) => ({ gid, win, pl })), k = JSON.stringify(L); if (!L.length || k === spedita) return;
+      const L = comuni(false).slice(-150).map(({ gid, win, pl }) => ({ gid, win, pl })), k = JSON.stringify(L); if (!L.length || k === spedita) return;
       spedita = k; net.storia(me.id, L);
     }, 1200);
   }
-  function arrivata(L) { if (!unisci(L.map(pulita))) return; spedisci(); if ($('#sheet').dataset.k === 'rank') ranking(); }
+  function arrivata(L) { if (!unisci(L.map(pulita))) return; spedisci(); rinfresca(); }
+  let mostrata = '';
+  const contate = () => ROOM ? comuni() : storia().filter(g => g.net), rinfresca = () => { if ($('#sheet').dataset.k === 'rank' && !$('#sheet').hidden && JSON.stringify(contate()) !== mostrata) ranking(); };
   let letta = 0;
   function rileggi() { // dalla schermata iniziale: uno sguardo alle ultime stanze, per le partite finite mentre il telefono era spento
     if (ROOM || !NET || Date.now() - letta < 60000) return; letta = Date.now();
@@ -254,8 +256,8 @@
     setTimeout(() => R.forEach(r => r.chiudi()), 25000);
   }
   function ranking() {
-    const all = storia(), T = {}; rileggi();
-    (ROOM ? comuni() : all.filter(g => g.net)).forEach(g => g.pl.forEach(p => { const r = T[nomeK(p.n)] ||= { v: 0, c: 0, g: 0 }; r.n = p.n; r.g++; r.c += p.c; if (g.win === p.id) r.v++; }));
+    const all = storia(), L0 = contate(), T = {}; mostrata = JSON.stringify(L0); rileggi();
+    L0.forEach(g => g.pl.forEach(p => { const r = T[nomeK(p.n)] ||= { v: 0, c: 0, g: 0 }; r.n = p.n; r.g++; r.c += p.c; if (g.win === p.id) r.v++; }));
     const L = Object.values(T).sort((a, b) => b.v - a.v || b.c - a.c || a.g - b.g || a.n.localeCompare(b.n)), solo = all.filter(g => !g.net && g.win);
     show(`<h2>Classifica di famiglia</h2>${L.length ? `<table><thead><tr><th>Giocatore</th><th>Vinte</th><th>Mani chiuse</th><th>Giocate</th></tr></thead><tbody>${L.map(r => `<tr><td>${esc(r.n)}</td><td><b>${r.v}</b></td><td>${r.c}</td><td>${r.g}</td></tr>`).join('')}</tbody></table>` : '<p>Qui compariranno partite vinte e mani chiuse di chi gioca con te, dopo la prima mano con gli amici.</p>'}${solo.length ? `<p>Contro il computer: ${solo.filter(g => g.win === g.me).length} vinte su ${solo.length}.</p>` : ''}<p class="small">${ROOM ? 'Conta le partite tra chi è in questa stanza ed è uguale su tutti i telefoni.' : 'Conta le partite con tutti i tuoi amici.'} I giocatori si riconoscono dal nome, quindi usate sempre lo stesso.</p><button class="main" data-a="close">Chiudi</button>${all.length ? '<button data-a="zero">Azzera la classifica</button>' : ''}`, 'rank');
   }
@@ -598,7 +600,7 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
   const saved = store(ROOM ? 'stanza-' + ROOM : 'solo');
   if (saved && M.valid(saved)) { setG(saved); if (saved.phase !== 'over' && ROOM) { page = 'game'; } }
   if (ROOM) {
-    net = Rete(ROOM, { status: () => { render(); drive(); spedisci(); }, players: () => { remember(); render(); spedisci(); }, chat: onChat, storia: arrivata, react: bubble, game: g => { const nuova = !G || g.gid !== G.gid; if (nuova && M.player(g, me.id)) page = 'game'; if (g.phase === 'over' && !g.gain) page = 'home'; setG(g); } });
+    net = Rete(ROOM, { status: () => { render(); drive(); spedisci(); }, players: () => { remember(); render(); spedisci(); rinfresca(); }, chat: onChat, storia: arrivata, react: bubble, game: g => { const nuova = !G || g.gid !== G.gid; if (nuova && M.player(g, me.id)) page = 'game'; if (g.phase === 'over' && !g.gain) page = 'home'; setG(g); } });
     if (G) net.seed(G);
     net.seedChat(store('chat-' + ROOM));
   }
