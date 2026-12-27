@@ -13,7 +13,7 @@ const versione = async x => x.p.evaluate(() => fetch('versione.json').then(r => 
 async function aspetta(cosa, n = 25) { let v; for (let i = 0; i < n; i++) { try { const x = await pagina(); v = await versione(x); x.chiudi(); if (v === cosa) return v; } catch (e) { v = e.message; } await dorme(1500); } throw Error('aspettavo ' + cosa + ', trovo ' + v); }
 (async () => {
   const V = JSON.parse(fs.readFileSync(W + '/versione.json')).v, segna = n => c => fs.writeFileSync(c + '/index.html', fs.readFileSync(c + '/index.html', 'utf8').replace('</title>', `</title><meta name="prova" content="${n}">`));
-  let x = await apri(); console.log('senza server:', await versione(x)); await x.p.evaluate(() => { localStorage.provaDati = 'miei'; }); x.chiudi();
+  let x = await apri(); console.log('senza server:', await versione(x)); await x.p.evaluate(() => { localStorage.provaDati = 'miei'; }); await dorme(12000); /* Chrome scrive su disco con calma */ x.chiudi();
   pacchetto(V + 1, segna('nuova')); let s = server();
   x = await apri(); x.chiudi(); console.log('si aggiorna da sola:', await aspetta(`${V + 1} nuova`)); await dorme(1500);
   x = await pagina(); A.equal(await x.p.evaluate(() => localStorage.provaDati), 'miei'); A(await x.p.evaluate(() => !!document.querySelector('[data-a=solo]'))); x.chiudi(); console.log('i dati restano');
