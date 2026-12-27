@@ -9,3 +9,4 @@ Scala 40 da giocare insieme dal telefono: contro il computer oppure a distanza c
 - `test/`: `node test/motore.cjs` per le regole, `node test/partita.cjs` per partite intere nel browser.
 
 Caratteri: Josefin Slab e Figtree (SIL Open Font License). Libreria: MQTT.js (licenza in `mqtt.LICENSE.md`).
+- `mio.js`: mazzo disegnato da chi gioca, letto da un foglio PNG o SVG e tenuto sul telefono. I file base sono in `base/`; si rifanno con `strumenti/` (base.cjs, base.py, immagini.cjs, psd.cjs, in quest'ordine).

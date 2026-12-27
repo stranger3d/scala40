@@ -9,9 +9,9 @@
   const me = store('io') || { id: Math.random().toString(36).slice(2, 12), name: '' }; store('io', me);
   const pref = store('pref') || { n: 2, limit: 101 }; pref.modo ??= 0;
   if (!pref.v) { pref.v = 3; pref.sort = 'comb'; } // dalla versione 3 la mano parte ordinata per combinazioni
-  for (const [k, v] of Object.entries({ veste: 0, felt: 0, back: 0, felt1: 0, back1: 1, felt2: 0, back2: 4, back3: 0, back4: 0, back5: 0, suono: 1, vibra: 1 })) if (!Number.isInteger(pref[k])) pref[k] = v;
+  for (const [k, v] of Object.entries({ veste: 0, felt: 0, back: 0, felt1: 0, back1: 1, felt2: 0, back2: 4, back3: 0, back4: 0, back5: 0, back6: 0, suono: 1, vibra: 1 })) if (!Number.isInteger(pref[k])) pref[k] = v;
   if (pref.veste < 0 || pref.veste > 2) pref.veste = 0;
-  if (![0, 1, 2, 3, 4, 5].includes(pref.mazzo)) pref.mazzo = pref.veste;
+  if (![0, 1, 2, 3, 4, 5, 6].includes(pref.mazzo)) pref.mazzo = pref.veste;
   const own = k => k + (pref[k === 'back' ? 'mazzo' : 'veste'] || ''); // ogni veste ricorda il suo tavolo, ogni mazzo il suo retro
   // colori del tavolo per veste: panno, scuro, testo tenue, centro del panno
   const FELT = [
@@ -38,6 +38,12 @@
   let G = null, net = null, sel = [], staged = [], order = [], fresh = null, sheet = '', drag = null, late = false, timer, seen = '', ask = null, page = 'home';
   $('#defs').innerHTML = Carte.defs(pref.mazzo);
   document.head.append(Object.assign(document.createElement('style'), { textContent: Carte.backs.map((L, v) => L.map((u, i) => `[data-mazzo="${v}"] .back.d${i}{background-image:${u}}`).join('')).join('') }));
+  const dorsiMiei = document.head.appendChild(document.createElement('style'));
+  function rivesti() { // rimette vestito, carte e dorsi scelti
+    dorsiMiei.textContent = [0, 1].map(i => `[data-mazzo="6"] .back.d${i}{background-image:${Mio.url[54 + i] ? `url("${Mio.url[54 + i]}")` : Carte.backs[0][i]}}`).join('');
+    dress(); $('#defs').innerHTML = Carte.defs(pref.mazzo); if ($('.stock .back')) $('.stock .back').className = 'card back d' + deck(G.stock[G.stock.length - 1]);
+  }
+  if (window.indexedDB) Mio.carica().then(c => { if (!c && pref.mazzo === 6) { pref.mazzo = pref.veste; store('pref', pref); } if (c || pref.mazzo !== 6) rivesti(); if ($('#sheet').dataset.k === 'set') settings(); });
 
   /* ---------- Pezzi ---------- */
   const card = (c, cls = '', at = '', plus = false) => `<svg class="card ${cls}" data-c="${c}" ${at} ${plus ? 'viewBox="0 0 250 350"' : ''}><use href="#k${c % 54}"/>${plus ? `<g${pref.mazzo === 4 ? ' transform="translate(12 56)"' : ''}><circle cx="33" cy="128" r="25" fill="#1c8a5a" stroke="#fff" stroke-width="4"/><path d="M33 115v26M20 128h26" stroke="#fff" stroke-width="7" stroke-linecap="round"/></g>` : ''}</svg>`;
@@ -201,9 +207,25 @@
     show(`<h2>Classifica di famiglia</h2>${L.length ? `<table><thead><tr><th>Giocatore</th><th>Vinte</th><th>Mani chiuse</th><th>Giocate</th></tr></thead><tbody>${L.map(r => `<tr><td>${esc(r.n)}</td><td><b>${r.v}</b></td><td>${r.c}</td><td>${r.g}</td></tr>`).join('')}</tbody></table>` : '<p>Qui compariranno partite vinte e mani chiuse di chi gioca con te, dopo la prima mano con gli amici.</p>'}${solo.length ? `<p>Contro il computer: ${solo.filter(g => g.win === g.me).length} vinte su ${solo.length}.</p>` : ''}<p class="small">Conta le partite giocate da questo telefono. I giocatori si riconoscono dal nome, quindi usate sempre lo stesso.</p><button class="main" data-a="close">Chiudi</button>${all.length ? '<button data-a="zero">Azzera la classifica</button>' : ''}`, 'rank');
   }
   const MAZZI = [['Attuale', 'Josefin Slab', '#fff'], ['Circolo elegante', 'Cormorant Garamond', '#f7f0de'], ['Moderno pulito', 'Manrope', '#fff'], ['Da circolo', 'Josefin Slab', '#fff'], ['Da casinò', 'Sora', '#fff'], ["D'epoca", 'Cormorant Garamond', '#f5ecd6']];
+  // mazzo disegnato da chi gioca
+  const BASE = 'https://stranger3d.github.io/scala40/base/mazzo-base.zip';
+  const conta = m => { const c = m.slice(0, 54).filter(Boolean).length, d = new Set(m.slice(54).filter(Boolean)).size; return [c && (c === 1 ? 'una carta' : c + ' carte'), d && (d === 1 ? 'un dorso' : d + ' dorsi')].filter(Boolean).join(' e '); };
+  const mio = () => !window.indexedDB ? '' : !Mio.pezzi ? '<button data-a="mazzo">Carica un mazzo tuo</button>' : `<div class="vesti mio"><button data-set="mazzo" data-v="6" aria-pressed="${pref.mazzo === 6}"><span class="mz"><i class="card" style='background:${Mio.url[54] ? `url("${Mio.url[54]}")` : Carte.backs[0][0]} 0/cover'></i>${[Mio.url[0] ? 0 : Math.max(0, Mio.url.findIndex((u, k) => u && k < 52)), 51 - Math.max(0, Mio.url.slice(0, 52).reverse().findIndex(Boolean))].map(k => `<svg class="card" viewBox="0 0 250 350" style="background:#fff;font-family:Josefin Slab">${Carte.prova(k, 6)}</svg>`).join('')}</span>Il mio mazzo</button><div><button data-a="mazzo">Cambia</button><button data-a="togli">Togli</button></div></div>`;
+  let bozza = null, visti = [];
+  function mazzo(nota = '') {
+    visti.forEach(URL.revokeObjectURL); visti = [];
+    show(bozza ? `<h2>Ecco il tuo mazzo</h2><p>Nel tuo mazzo ci sono ${conta(bozza)}.${bozza.slice(0, 54).every(Boolean) ? '' : ' Le carte più chiare restano quelle di base.'}</p><div class="foglio">${bozza.map((b, k) => { if (b) visti.push(b = URL.createObjectURL(b)); return b ? `<i class="card" style="background-image:url('${b}')"></i>` : k > 53 ? `<i class="card no" style='background-image:${Carte.backs[0][k - 54]}'></i>` : `<svg class="card no" viewBox="0 0 250 350" style="background:#fff;font-family:Josefin Slab">${Carte.prova(k, 0)}</svg>`; }).join('')}</div><button class="main" data-a="usa">Usa questo mazzo</button><button data-a="scegli">Scegli un altro file</button><button data-a="settings">Annulla</button>`
+      : `<h2>Carica un mazzo tuo</h2><p>Disegna sul file base con Illustrator o Photoshop, esporta tutto il foglio in PNG o SVG e sceglilo qui.</p><p class="small">Le carte che lasci vuote restano quelle di base. Se scegli l'immagine di una carta sola, diventa il dorso. Il mazzo resta su questo telefono: gli altri vedono il loro.</p>${nota ? `<p class="err" role="alert">${nota}</p>` : ''}<button class="main" data-a="scegli">Scegli il file</button><a class="btn" href="${BASE}" target="_blank" rel="noopener">Scarica i file base</a><button data-a="settings">Annulla</button>`, 'mazzo');
+  }
+  const ERRORI = { apri: 'Questo file non si apre. Esportalo in PNG, SVG, JPG o WebP.', misure: 'Le misure non corrispondono al file base. Esporta il foglio intero, senza tagliarlo.', vuoto: 'Nel file non ho trovato nessuna carta.' };
+  function scegli() {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/png,image/svg+xml,image/jpeg,image/webp'; i.hidden = true; $('#sheet').append(i);
+    i.onchange = async () => { const f = i.files[0]; if (!f) return; show('<h2>Leggo le carte…</h2><p>Ci vuole qualche secondo.</p>', 'mazzo'); await new Promise(r => setTimeout(r, 60)); let nota = ''; try { bozza = await Mio.leggi(f); } catch (e) { bozza = null; nota = ERRORI[e] || ERRORI.apri; } if ($('#sheet').dataset.k === 'mazzo') mazzo(nota); };
+    i.click();
+  }
   function settings() {
     const seg = (k, list) => `<div class="seg">${list.map((t, v) => `<button data-set="${k}" data-v="${v}" aria-pressed="${pref[k in { felt: 1, back: 1 } ? own(k) : k] === v}">${t}</button>`).join('')}</div>`;
-    show(`<h2>Impostazioni</h2><h3>Veste</h3><div class="vesti">${['Attuale', 'Circolo elegante', 'Moderno pulito'].map((t, v) => `<button data-set="veste" data-v="${v}" aria-pressed="${pref.veste === v}"><span class="v${v}"><i>A<svg viewBox="0 0 100 100"><path d="${Carte.PIP[0]}"/></svg></i><i>K<svg viewBox="0 0 100 100"><path d="${Carte.PIP[3]}"/></svg></i></span>${t}</button>`).join('')}</div><h3>Tavolo</h3>${seg('felt', FELTS[pref.veste])}<h3>Mazzo di carte</h3><div class="vesti">${MAZZI.map(([t, f, c], v) => `<button data-set="mazzo" data-v="${v}" aria-pressed="${pref.mazzo === v}"><span class="mz"><i class="card" style='background:${Carte.backs[v][0]} 0/cover'></i>${[0, 51].map(k => `<svg class="card" viewBox="0 0 250 350" style="background:${c};font-family:${f}">${Carte.prova(k, v)}</svg>`).join('')}</span>${t}</button>`).join('')}</div><h3>Retro delle carte</h3><div class="backs">${['Misto', 'Blu', 'Rosso', 'Verde', 'Nero'].map((t, v) => `<button data-set="back" data-v="${v}" aria-pressed="${pref[own('back')] === v}"><span>${(v ? [v - 1] : [0, 1]).map(i => `<i class="card back d${i}"></i>`).join('')}</span>${t}</button>`).join('')}</div><h3>Quando tocca a te</h3><div class="row"><div><p class="small">Suono</p>${seg('suono', ['No', 'Sì'])}</div><div><p class="small">Vibrazione</p>${seg('vibra', ['No', 'Sì'])}</div></div>${navigator.vibrate ? '' : '<p class="small">Questo telefono non permette la vibrazione dal browser: usa il suono.</p>'}<button class="main" data-a="close">Fatto</button>`, 'set');
+    show(`<h2>Impostazioni</h2><h3>Veste</h3><div class="vesti">${['Attuale', 'Circolo elegante', 'Moderno pulito'].map((t, v) => `<button data-set="veste" data-v="${v}" aria-pressed="${pref.veste === v}"><span class="v${v}"><i>A<svg viewBox="0 0 100 100"><path d="${Carte.PIP[0]}"/></svg></i><i>K<svg viewBox="0 0 100 100"><path d="${Carte.PIP[3]}"/></svg></i></span>${t}</button>`).join('')}</div><h3>Tavolo</h3>${seg('felt', FELTS[pref.veste])}<h3>Mazzo di carte</h3><div class="vesti">${MAZZI.map(([t, f, c], v) => `<button data-set="mazzo" data-v="${v}" aria-pressed="${pref.mazzo === v}"><span class="mz"><i class="card" style='background:${Carte.backs[v][0]} 0/cover'></i>${[0, 51].map(k => `<svg class="card" viewBox="0 0 250 350" style="background:${c};font-family:${f}">${Carte.prova(k, v)}</svg>`).join('')}</span>${t}</button>`).join('')}</div>${mio()}<h3>Retro delle carte</h3><div class="backs ${pref.mazzo === 6 ? 'tre' : ''}">${(pref.mazzo === 6 ? ['Misto', 'Dorso 1', 'Dorso 2'] : ['Misto', 'Blu', 'Rosso', 'Verde', 'Nero']).map((t, v) => `<button data-set="back" data-v="${v}" aria-pressed="${pref[own('back')] === v}"><span>${(v ? [v - 1] : [0, 1]).map(i => `<i class="card back d${i}"></i>`).join('')}</span>${t}</button>`).join('')}</div><h3>Quando tocca a te</h3><div class="row"><div><p class="small">Suono</p>${seg('suono', ['No', 'Sì'])}</div><div><p class="small">Vibrazione</p>${seg('vibra', ['No', 'Sì'])}</div></div>${navigator.vibrate ? '' : '<p class="small">Questo telefono non permette la vibrazione dal browser: usa il suono.</p>'}<button class="main" data-a="close">Fatto</button>`, 'set');
   }
   function party(p) { // festa per chi chiude la mano
     const f = $('#flash'), mineWin = p.id === me.id, over = G.phase === 'over' && G.winner === p.id;
@@ -408,6 +430,10 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
     restart: () => show('<h2>Chiudere la partita?</h2><p>I punteggi vanno persi per tutti e si torna alla sala d\'attesa.</p><button class="main" data-a="kill">Chiudi la partita</button><button data-a="close">Annulla</button>'),
     kill: () => { const s = JSON.parse(JSON.stringify(G)); s.rev++; s.phase = 'over'; s.winner = [...s.players].sort((a, b) => a.out - b.out || a.score - b.score)[0].id; s.closer = null; s.gain = null; s.snap = null; if (commit(s)) { close(); page = 'home'; render(); } },
     home: () => { close(); page = 'home'; clearTimeout(timer); if (ROOM) drive(); render(); },
+    mazzo: () => { bozza = null; mazzo(); }, scegli,
+    usa: async () => { try { await Mio.salva(bozza); } catch (e) { bozza = null; return mazzo('Non c\'è spazio per salvare il mazzo su questo telefono.'); } bozza = null; pref.mazzo = 6; store('pref', pref); rivesti(); settings(); $('.mio').scrollIntoView({ block: 'center' }); },
+    togli: () => show('<h2>Togliere il tuo mazzo?</h2><p>Si cancella da questo telefono. Per riaverlo dovrai ricaricare il file.</p><button class="main" data-a="togliyes">Togli</button><button data-a="settings">Annulla</button>'),
+    togliyes: async () => { await Mio.togli(); if (pref.mazzo === 6) pref.mazzo = pref.veste; store('pref', pref); rivesti(); settings(); },
     chat: openChat, settings, ranking,
     zero: () => show('<h2>Azzerare la classifica?</h2><p>Si cancella solo su questo telefono e non si può recuperare.</p><button class="main" data-a="zeroyes">Azzera</button><button data-a="ranking">Annulla</button>'),
     zeroyes: () => { store('storia', []); ranking(); },
@@ -448,7 +474,7 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
     else if (d.set) { // si aggiorna sul posto: ridisegnare tutto farebbe saltare la pagina
       if (d.set === 'veste' && pref.mazzo === pref.veste) pref.mazzo = +d.v; // il mazzo segue la veste finche' non se ne sceglie uno a parte
       pref[d.set === 'felt' || d.set === 'back' ? own(d.set) : d.set] = +d.v; store('pref', pref);
-      if (d.set === 'veste' || d.set === 'mazzo') { dress(); $('#defs').innerHTML = Carte.defs(pref.mazzo); const s = $('#sheet>div'), y = s.scrollTop; settings(); $('#sheet>div').scrollTop = y; if ($('.stock .back')) $('.stock .back').className = 'card back d' + deck(G.stock[G.stock.length - 1]); return; }
+      if (d.set === 'veste' || d.set === 'mazzo') { rivesti(); const y = $('#sheet>div').scrollTop; settings(); $('#sheet>div').scrollTop = y; return; }
       const seg = t.closest('.seg'), old = seg?.querySelector('[aria-pressed=true]')?.getBoundingClientRect(), mosso = seg && t.getAttribute('aria-pressed') !== 'true';
       if (d.set === 'modo') { if (mosso) modo(old); return; }
       document.querySelectorAll(`[data-set="${d.set}"]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v));
