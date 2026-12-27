@@ -36,6 +36,7 @@
     if (!pref.suono || !audio || audio.state !== 'running') return;
     [[660, 0], [880, .14]].forEach(([f, d]) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + d; o.frequency.value = f; o.type = 'triangle'; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .3); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .32); });
   }
+  const espulso = () => !!net && [io.id, me.id].some(id => net.fuori(id)); // chi organizza mi ha tolto da questa stanza
   const comico = () => pref.mazzo > 6 && pref.mazzo < 10, buffo = () => comico() && !!pref.prot; // con questi mazzi le pernacchie prendono il posto dei suoni di base
   let canto = null;
   function aria(nome, dopo = 0, forza = 1, canzone = false) { // calcolata al momento in pernacchie.js: non ne esce mai una uguale all'altra
@@ -247,7 +248,7 @@
   function spedisci() {
     clearTimeout(timbro); if (!ROOM) return;
     timbro = setTimeout(() => {
-      if (!net?.live() || !(mine() || net.players().some(p => p.id === me.id))) return;
+      if (!net?.live() || espulso() || !(mine() || net.players().some(p => p.id === me.id))) return;
       const L = comuni(false).slice(-150).map(({ gid, win, pl }) => ({ gid, win, pl })), k = JSON.stringify(L); if (!L.length || k === spedita) return;
       spedita = k; net.storia(me.id, L);
     }, 1200);
@@ -288,7 +289,7 @@
   }
   function settings() {
     const seg = (k, list) => `<div class="seg">${list.map((t, v) => `<button data-set="${k}" data-v="${v}" aria-pressed="${pref[k in { felt: 1, back: 1 } ? own(k) : k] === v}">${t}</button>`).join('')}</div>`;
-    show(`<h2>Impostazioni</h2><h3>Veste</h3><div class="vesti">${['Attuale', 'Circolo elegante', 'Moderno pulito'].map((t, v) => `<button data-set="veste" data-v="${v}" aria-pressed="${pref.veste === v}"><span class="v${v}"><i>A<svg viewBox="0 0 100 100"><path d="${Carte.PIP[0]}"/></svg></i><i>K<svg viewBox="0 0 100 100"><path d="${Carte.PIP[3]}"/></svg></i></span>${t}</button>`).join('')}</div><h3>Tavolo</h3>${seg('felt', FELTS[pref.veste])}<h3>Mazzo di carte</h3><div class="vesti">${MAZZI.map(([t, f, c], v) => `<button data-set="mazzo" data-v="${v}" aria-pressed="${pref.mazzo === v}"><span class="mz"><i class="card" style='background:${Carte.backs[v][0]} 0/cover'></i>${[0, 51].map(k => `<svg class="card" viewBox="0 0 250 350" style="background:${c};font-family:${f}">${Carte.prova(k, v)}</svg>`).join('')}</span>${t}</button>`).join('')}</div>${pref.mazzo > 6 ? `<div class="row"><div><p class="small">Carte vive</p>${seg('vive', ['No', 'Sì'])}</div>${comico() ? `<div><p class="small">Pernacchie</p>${seg('prot', ['No', 'Sì'])}</div>` : ''}</div>${comico() ? '<p class="small">Le pernacchie prendono il posto dei suoni di base finché usi questo mazzo.</p>' : ''}` : ''}${mio()}<h3>Retro delle carte</h3><div class="backs ${pref.mazzo === 6 ? 'tre' : ''}">${(pref.mazzo === 6 ? ['Misto', 'Dorso 1', 'Dorso 2'] : ['Misto', 'Blu', 'Rosso', 'Verde', 'Nero']).map((t, v) => `<button data-set="back" data-v="${v}" aria-pressed="${pref[own('back')] === v}"><span>${(v ? [v - 1] : [0, 1]).map(i => `<i class="card back d${i}"></i>`).join('')}</span>${t}</button>`).join('')}</div><h3>Quando tocca a te</h3><div class="row"><div><p class="small">Suono</p>${seg('suono', ['No', 'Sì'])}</div><div><p class="small">Vibrazione</p>${seg('vibra', ['No', 'Sì'])}</div></div>${navigator.vibrate ? '' : '<p class="small">Questo telefono non permette la vibrazione dal browser: usa il suono.</p>'}<button class="main" data-a="close">Fatto</button>`, 'set');
+    show(`<h2>Impostazioni</h2><h3>Veste</h3><div class="vesti">${['Attuale', 'Circolo elegante', 'Moderno pulito'].map((t, v) => `<button data-set="veste" data-v="${v}" aria-pressed="${pref.veste === v}"><span class="v${v}"><i>A<svg viewBox="0 0 100 100"><path d="${Carte.PIP[0]}"/></svg></i><i>K<svg viewBox="0 0 100 100"><path d="${Carte.PIP[3]}"/></svg></i></span>${t}</button>`).join('')}</div><h3>Tavolo</h3>${seg('felt', FELTS[pref.veste])}<h3>Mazzo di carte</h3><div class="vesti">${MAZZI.map(([t, f, c], v) => `<button data-set="mazzo" data-v="${v}" aria-pressed="${pref.mazzo === v}"><span class="mz"><i class="card" style='background:${Carte.backs[v][0]} 0/cover'></i>${[0, 51].map(k => `<svg class="card" viewBox="0 0 250 350" style="background:${c};font-family:${f}">${Carte.prova(k, v)}</svg>`).join('')}</span>${t}</button>`).join('')}</div>${pref.mazzo > 6 ? `<div class="row"><div><p class="small">Carte vive</p>${seg('vive', ['No', 'Sì'])}</div>${comico() ? `<div><p class="small">Pernacchie</p>${seg('prot', ['No', 'Sì'])}</div>` : ''}</div>${comico() ? '<p class="small">Le pernacchie prendono il posto dei suoni di base finché usi questo mazzo.</p>' : ''}` : ''}${mio()}<h3>Retro delle carte</h3><div class="backs ${pref.mazzo === 6 ? 'tre' : ''}">${(pref.mazzo === 6 ? ['Misto', 'Dorso 1', 'Dorso 2'] : ['Misto', 'Blu', 'Rosso', 'Verde', 'Nero']).map((t, v) => `<button data-set="back" data-v="${v}" aria-pressed="${pref[own('back')] === v}"><span>${(v ? [v - 1] : [0, 1]).map(i => `<i class="card back d${i}"></i>`).join('')}</span>${t}</button>`).join('')}</div><h3>Quando tocca a te</h3><div class="row"><div><p class="small">Suono</p>${seg('suono', ['No', 'Sì'])}</div><div><p class="small">Vibrazione</p>${seg('vibra', ['No', 'Sì'])}</div></div>${navigator.vibrate ? '' : '<p class="small">Questo telefono non permette la vibrazione dal browser: usa il suono.</p>'}<h3>Chi organizza</h3>${Capo.sono() ? '<p class="small">Questo telefono può togliere i giocatori dalle partite.</p><button data-a="capono">Disattiva su questo telefono</button>' : '<button data-a="capo">Inserisci il codice</button>'}<button class="main" data-a="close">Fatto</button>`, 'set');
   }
   function party(p) { // festa per chi chiude la mano
     const f = $('#flash'), mineWin = p.id === me.id, over = G.phase === 'over' && G.winner === p.id;
@@ -327,11 +328,36 @@
   }
   let tutte = false; // elenco delle partite aperto per intero
   let torno = 0; // fino a quando insistere per riprendere il posto dal computer
+  /* Giocatori tolti: il computer finisce la partita con le loro carte, cosi' gli altri possono continuare */
+  let messi = 0, attesa;
+  function mettiComputer() {
+    const via = () => G.players.filter(p => !p.bot && net.fuori(p.id)), primo = G.players.find(p => !p.bot && !net.fuori(p.id)); if (!via().length || messi > 20 || !(Capo.sono() || primo?.id === me.id)) return;
+    clearTimeout(attesa); attesa = setTimeout(() => {
+      const L = via(); if (!L.length || G.phase === 'over' || !net.live()) return; messi++;
+      const s = JSON.parse(JSON.stringify(G)); L.forEach(p => { M.player(s, p.id).bot = true; }); s.rev++; s.ev = { k: 'fuori', p: L[0].id }; commit(s);
+    }, Capo.sono() ? 60 : 1500);
+  }
+  let noti = null;
+  function onFuori() {
+    store('fuori-' + ROOM, net.fuoriData()); const L = net.espulsi();
+    if (noti) for (const f of L) if (!noti.includes(f.id) && f.id !== me.id) toast(f.n + ' non è più in partita', 4000);
+    noti = L.map(f => f.id); if (espulso()) { close(); page = 'home'; clearTimeout(timer); }
+    if ($('#sheet').dataset.k === 'gente' && !$('#sheet').hidden) gestisci(); render(); drive();
+  }
+  function gestisci() {
+    if (!Capo.sono() || !net) return; const T = new Map(); [...net.players(), ...(G && G.phase !== 'over' ? G.players : [])].forEach(p => { if (p.id !== me.id && p.id !== io.id && !net.fuori(p.id)) T.set(p.id, p.name); });
+    const riga = (id, n, a, t) => `<div class="row"><b>${esc(n)}</b><button class="fit" data-a="${a}" data-r="${esc(id)}" aria-label="${t}: ${esc(n)}">${t}</button></div>`, fuori = net.espulsi();
+    show(`<h2>Giocatori</h2>${T.size ? `<div class="gente">${[...T].map(([id, n]) => riga(id, n, 'espelli', 'Togli')).join('')}</div>` : '<p>Per ora ci sei solo tu.</p>'}${fuori.length ? `<h3>Tolti</h3><div class="gente">${fuori.map(f => riga(f.id, f.n, 'riammetti', 'Riammetti')).join('')}</div>` : ''}<button class="main" data-a="close">Fatto</button>`, 'gente');
+  }
+  const nomeDi = id => M.player(G || { players: [] }, id)?.name || net.players().find(p => p.id === id)?.name || 'Giocatore';
+  async function cambiaFuori(L) { if (!Capo.sono()) return; if (!net.live()) return toast('Aspetta il collegamento'); messi = 0; await net.setFuori(L); gestisci(); }
   function comeBack() { const s = JSON.parse(JSON.stringify(G)); M.player(s, me.id).bot = false; s.rev++; s.ev = { k: 'back', p: me.id }; commit(s); }
   function play(a) { try { const s = M.act(G, me.id, a); return commit(s); } catch (e) { toast(e.message); return false; } }
   // Chi muove i giocatori guidati dal computer: in solitario io, a distanza il primo giocatore presente dopo di loro
   function drive() {
     clearTimeout(timer);
+    if (espulso()) return;
+    if (G && G.phase !== 'over' && net?.live()) mettiComputer();
     if (!G || G.phase !== 'play' || !cur().bot) return;
     let who = me.id;
     if (net) { for (let i = 1; i <= G.players.length; i++) { const p = G.players[(G.turn + i) % G.players.length]; if (!p.bot) { who = p.id; break; } } }
@@ -405,6 +431,7 @@
   let born = false; // l'animazione del logo si vede solo all'apertura
   function lobby() {
     page = 'home';
+    if (espulso()) { app.innerHTML = `<div class="home"><div><div class="logo"><svg viewBox="26 21 148 128" aria-hidden="true">${LOGO}</svg><h1>Dal Colorato</h1><p class="sub">Scala 40</p></div><div class="box"><h2>Non sei più in questa partita</h2><p class="note">Chi organizza ti ha tolto. Puoi giocare contro il computer o in un'altra stanza.</p><button class="gold" data-a="alone">Vai alla schermata iniziale</button></div></div></div>`; return; }
     const saved = G && G.phase !== 'over' && !ROOM, back = ROOM ? [] : ongoing(), live = net?.live(), P = net?.players() || [], joined = P.some(p => p.id === me.id), seg = (k, list) => `<div class="seg">${list.map(([v, t]) => `<button data-set="${k}" data-v="${v}" aria-pressed="${pref[k] === v}">${t}</button>`).join('')}</div>`;
     const typed = $('#name')?.value ?? me.name, focus = document.activeElement?.id, code = $('#code')?.value || '', y = $('.home')?.scrollTop;
     const limit = `<div><div class="lab">Si gioca</div>${seg('limit', [[0, 'Mano secca'], [101, 'A 101'], [201, 'A 201']])}</div>`, name = `<div><label class="lab" for="name">Il tuo nome</label><input id="name" maxlength="14" autocomplete="off" placeholder="Scrivi il tuo nome" value="${esc(typed)}"></div>`;
@@ -413,7 +440,7 @@
 <div class="box"><div class="row"><div><div class="lab">Codice della partita</div><div class="code">${ROOM}</div></div><button class="fit main" data-a="invite">Invita</button></div>
 ${live ? '' : '<p class="note">Mi collego…</p>'}${P.length ? `<div class="who">${P.map(p => `<span>${esc(p.name)}${p.id === me.id ? ' (tu)' : ''}</span>`).join('')}</div>` : live ? '<p class="note">Non è ancora entrato nessuno.</p>' : ''}
 ${G && G.phase !== 'over' && mine() ? '<button class="gold" data-a="resume">Torna al tavolo</button>' : joined ? limit + `<button class="gold" data-a="start" ${live && P.length > 1 && P.length < 7 ? '' : 'disabled'}>${P.length > 6 ? 'Al massimo 6 giocatori' : P.length > 1 ? 'Dai le carte' : 'Aspetta almeno un altro giocatore'}</button><button data-a="leave">Esci dalla partita</button>` : name + `<button class="gold" data-a="join" ${live ? '' : 'disabled'}>Entra</button>`}
-${G && G.phase !== 'over' && !mine() ? `<p class="note">C'è già una partita in corso: entrerai alla prossima. Se la giocavi da un altro telefono, riprendi il tuo posto.</p><div class="who">${G.players.map(p => `<button data-a="posto" data-r="${esc(p.id)}">Sono ${esc(p.name)}</button>`).join('')}</div>` : ''}</div><button data-a="chat">Chat${badge()}</button><button data-a="alone">Gioca contro il computer</button>` : `
+${G && G.phase !== 'over' && !mine() ? `<p class="note">C'è già una partita in corso: entrerai alla prossima. Se la giocavi da un altro telefono, riprendi il tuo posto.</p><div class="who">${G.players.map(p => `<button data-a="posto" data-r="${esc(p.id)}">Sono ${esc(p.name)}</button>`).join('')}</div>` : ''}</div>${Capo.sono() ? '<button data-a="gestisci">Gestisci i giocatori</button>' : ''}<button data-a="chat">Chat${badge()}</button><button data-a="alone">Gioca contro il computer</button>` : `
 ${back.length ? `<div class="box ${back[0].k ? '' : 'on'}"><h2>Partite con gli amici</h2><div class="partite">${back.slice(0, tutte ? 99 : 3).map(x => `<div class="row"><button data-a="rejoin" data-r="${x.room}"><b>${esc(x.con)}</b><small>${esc(x.text)}</small></button><button class="fit" data-a="forget" data-r="${x.room}" aria-label="Togli la partita: ${esc(x.con)}">×</button></div>`).join('')}</div>${back.length > 3 && !tutte ? `<button data-a="tutte">Mostra tutte (${back.length})</button>` : ''}</div>` : ''}${saved ? `<div class="box on"><h2>Partita in corso</h2><p class="note">Contro il computer. Mano ${G.round}, ${G.players.length - 1} ${G.players.length > 2 ? 'avversari' : 'avversario'}</p><button class="gold" data-a="resume">Rientra</button></div>` : ''}
 <div class="box">${name}${NET ? seg('modo', [[0, 'Col computer'], [1, 'Con gli amici']]) : ''}<div class="modo">${NET && pref.modo ? amici : `<div><div class="lab">Avversari</div>${seg('n', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']])}</div>${limit}<button class="${saved ? 'main' : 'gold'}" data-a="solo">${saved ? 'Nuova partita' : 'Gioca'}</button>`}</div></div>
 ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più telefoni il gioco va prima messo online.</p>'}`) + `<div class="row trio"><button data-a="rules">Regole</button><button data-a="ranking">Classifica</button><button data-a="settings">Impostazioni</button>${ask ? '<button data-a="install">Installa</button>' : ''}</div></div></div>`;
@@ -494,7 +521,7 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
   const begin = players => { const s = M.newGame(players, pref.limit, Math.max(Date.now(), (G?.gid || 0) + 1)); page = 'game'; close(); if (!commit(s)) page = 'home'; };
   const solo = () => begin([{ id: me.id, name: me.name || 'Tu' }, ...BOTS.filter(b => b !== me.name).slice(0, pref.n).map((b, i) => ({ id: 'pc' + i, name: b, bot: true }))]);
   const A = {
-    menu: () => show(`<h2>Pausa</h2><button class="main" data-a="close">Torna al gioco</button><button data-a="rules">Regole</button><button data-a="ranking">Classifica di famiglia</button><button data-a="settings">Tavolo, carte e avvisi</button>${ROOM ? '<button data-a="invite">Manda il link della partita</button>' : ''}${ROOM ? '<button data-a="restart">Chiudi questa partita per tutti</button>' : ''}<button data-a="home">Vai alla schermata iniziale</button><p style="font-size:14px;color:#5c6461">La partita resta salvata su questo telefono.</p>`),
+    menu: () => show(`<h2>Pausa</h2><button class="main" data-a="close">Torna al gioco</button><button data-a="rules">Regole</button><button data-a="ranking">Classifica di famiglia</button><button data-a="settings">Tavolo, carte e avvisi</button>${ROOM ? '<button data-a="invite">Manda il link della partita</button>' : ''}${ROOM && Capo.sono() ? '<button data-a="gestisci">Gestisci i giocatori</button>' : ''}${ROOM ? '<button data-a="restart">Chiudi questa partita per tutti</button>' : ''}<button data-a="home">Vai alla schermata iniziale</button><p style="font-size:14px;color:#5c6461">La partita resta salvata su questo telefono.</p>`),
     restart: () => show('<h2>Chiudere la partita?</h2><p>I punteggi vanno persi per tutti e si torna alla sala d\'attesa.</p><button class="main" data-a="kill">Chiudi la partita</button><button data-a="close">Annulla</button>'),
     kill: () => { const s = JSON.parse(JSON.stringify(G)); s.rev++; s.phase = 'over'; s.winner = [...s.players].sort((a, b) => a.out - b.out || a.score - b.score)[0].id; s.closer = null; s.gain = null; s.snap = null; if (commit(s)) { close(); page = 'home'; render(); } },
     home: () => { close(); page = 'home'; clearTimeout(timer); if (ROOM) drive(); render(); },
@@ -502,7 +529,13 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
     usa: async () => { try { await Mio.salva(bozza); } catch (e) { bozza = null; return mazzo('Non c\'è spazio per salvare il mazzo su questo telefono.'); } bozza = null; pref.mazzo = 6; store('pref', pref); rivesti(); settings(); $('.mio').scrollIntoView({ block: 'center' }); },
     togli: () => show('<h2>Togliere il tuo mazzo?</h2><p>Si cancella da questo telefono. Per riaverlo dovrai ricaricare il file.</p><button class="main" data-a="togliyes">Togli</button><button data-a="settings">Annulla</button>'),
     togliyes: async () => { await Mio.togli(); if (pref.mazzo === 6) pref.mazzo = pref.veste; store('pref', pref); rivesti(); settings(); },
-    chat: openChat, settings, ranking,
+    chat: openChat, settings, ranking, gestisci,
+    capo: () => { show('<h2>Codice di chi organizza</h2><p>Chi ha il codice può togliere i giocatori dalle partite.</p><input id="chiave" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Codice" aria-label="Codice di chi organizza"><button class="main" data-a="caposi">Conferma</button><button data-a="settings">Annulla</button>'); },
+    caposi: async () => { const c = Capo.pulisci($('#chiave').value); if (!c) return; if (!await Capo.apri(c)) return toast('Codice sbagliato'); store('capo', c); render(); settings(); toast('Ora puoi togliere i giocatori'); },
+    capono: () => { Capo.lascia(); store('capo', ''); render(); settings(); },
+    espelli: t => { const id = t.dataset.r, n = esc(nomeDi(id)); show(`<h2>Togliere ${n}?</h2><p>Non potrà più rientrare in questa stanza finché non cambi idea.${G && G.phase !== 'over' && M.player(G, id) ? ' Le sue carte le gioca il computer.' : ''}</p><button class="main" data-a="espellisi" data-r="${esc(id)}">Togli</button><button data-a="gestisci">Annulla</button>`); },
+    espellisi: t => { const id = t.dataset.r; return cambiaFuori([...net.espulsi().filter(f => f.id !== id), { id, n: nomeDi(id), t: Date.now() }]); },
+    riammetti: t => cambiaFuori(net.espulsi().filter(f => f.id !== t.dataset.r)),
     zero: () => show('<h2>Azzerare la classifica?</h2><p>Si cancella solo su questo telefono, che da qui in poi avrà numeri diversi dagli altri. Non si può recuperare.</p><button class="main" data-a="zeroyes">Azzera</button><button data-a="ranking">Annulla</button>'),
     zeroyes: () => { store('storia', []); store('azzerata', Date.now()); ranking(); },
     smile: () => show(`<div class="ctop"><h2>Reazioni</h2><button data-a="close">Chiudi</button></div><div class="reacts">${REACT.map((x, i) => `<button data-react="${i}" class="${i < 8 ? 'em' : ''}">${x}</button>`).join('')}</div>`, 'smile'),
@@ -606,13 +639,15 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
   const saved = store(ROOM ? 'stanza-' + ROOM : 'solo');
   if (saved && M.valid(saved)) { setG(saved); if (saved.phase !== 'over' && ROOM) { page = 'game'; } }
   if (ROOM) {
-    net = Rete(ROOM, { status: () => { render(); drive(); spedisci(); }, players: () => { remember(); render(); spedisci(); rinfresca(); }, chat: onChat, storia: arrivata, react: bubble, game: g => { const nuova = !G || g.gid !== G.gid; if (nuova && M.player(g, me.id)) page = 'game'; if (g.phase === 'over' && !g.gain) page = 'home'; setG(g); } });
+    net = Rete(ROOM, { status: () => { render(); drive(); spedisci(); }, players: () => { remember(); render(); spedisci(); rinfresca(); }, chat: onChat, storia: arrivata, fuori: onFuori, react: bubble, game: g => { const nuova = !G || g.gid !== G.gid; if (nuova && M.player(g, me.id) && !espulso()) page = 'game'; if (g.phase === 'over' && !g.gain) page = 'home'; setG(g); } });
+    if (store('fuori-' + ROOM)) net.seedFuori(store('fuori-' + ROOM));
     if (G) net.seed(G);
     net.seedChat(store('chat-' + ROOM));
   }
   // App installata: la corona dell'apertura di Android scivola al suo posto, invece di sparire e ricomparire
   const velo = $('#avvio'), daIcona = getComputedStyle(velo).display !== 'none'; born ||= daIcona;
   render(); drive();
+  if (store('capo')) Capo.apri(store('capo')).then(si => { if (si) { render(); drive(); } });
   if (!daIcona || calm()) velo.remove();
   else {
     const root = document.documentElement; root.classList.add('arriva');

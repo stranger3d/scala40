@@ -346,3 +346,4 @@ html[data-veste]:not([data-veste="0"]) #app .acts button:first-of-type{border-bo
 [data-mazzo="12"] .hc.g0{--g:#4a3b0c}[data-mazzo="12"] .hc.g1{--g:#123b6b}[data-mazzo="12"] .hc.g2{--g:#12472f}[data-mazzo="12"] .hc.g3{--g:#551c45}
 [data-mazzo="12"] .hc.q0{--g:#2c2550}[data-mazzo="12"] .hc.q1{--g:#3a2620}[data-mazzo="12"] .hc.q2{--g:#143a3c}
 [data-mazzo="12"] :is(.mini:not(.new),.card:not(.hc,.back)),[data-mazzo="12"] .hc:not(.sel,.new,.g0,.g1,.g2,.g3){box-shadow:0 0 0 1px #ffffff3d}
+.gente{display:grid;gap:8px}.gente .row{align-items:center;justify-content:space-between}.gente b{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
