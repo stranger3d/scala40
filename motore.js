@@ -73,7 +73,7 @@ const Motore = (() => {
   function deal(s) {
     s = copy(s); s.rev++; s.round++; s.phase = 'play'; s.dealer = nextIn(s, s.dealer); s.turn = nextIn(s, s.dealer);
     const deck = shuffle(Array.from({ length: 108 }, (_, i) => i));
-    s.hands = {}; s.table = []; s.drawn = ''; s.must = null; s.snap = null; s.gain = null; s.winner = null;
+    s.hands = {}; s.table = []; s.drawn = ''; s.must = null; s.took = null; s.snap = null; s.gain = null; s.winner = null;
     s.players.forEach(p => { p.opened = false; p.turns = 0; s.hands[p.id] = p.out ? [] : deck.splice(0, 13); });
     s.disc = [deck.pop()]; s.stock = deck; s.ev = { k: 'deal', p: s.players[s.dealer].id };
     return s;
@@ -91,7 +91,7 @@ const Motore = (() => {
     if (s0.phase !== 'play' || s0.players[s0.turn].id !== id) err('Non è il tuo turno');
     let s = copy(s0); const p = player(s, id), hand = s.hands[id];
     s.rev++;
-    const drop = c => { const i = hand.indexOf(c); if (i < 0) err('Carta non in mano'); hand.splice(i, 1); if (s.must === c) s.must = null; };
+    const drop = c => { const i = hand.indexOf(c); if (i < 0) err('Carta non in mano'); hand.splice(i, 1); };
     const room = n => { if (hand.length - n < minLeft(p)) err(p.turns ? 'Tieni almeno una carta da scartare' : 'Non si può chiudere al primo giro'); };
     if (a.k === 'draw') {
       if (s.drawn) err('Hai già pescato');
@@ -102,8 +102,7 @@ const Motore = (() => {
       if (!p.opened) err('Prima di aprire si pesca solo dal mazzo');
       if (!s.disc.length) err('Non ci sono scarti');
       const c = s.disc[s.disc.length - 1];
-      if (!use({ ...s, hands: { ...s.hands, [id]: [...hand, c] } }, id, c)) err('Non puoi usare subito questa carta');
-      s.snap = save(s); s.disc.pop(); hand.push(c); s.must = c; s.drawn = 'disc'; s.ev = { k: 'take', p: id, c };
+      s.snap = save(s); s.disc.pop(); hand.push(c); s.must = null; s.took = c; s.drawn = 'disc'; s.ev = { k: 'take', p: id, c };
     } else if (a.k === 'undo') {
       if (!s.snap) err('Niente da annullare');
       const rev = s.rev, snap = s.snap; s = copy(snap); s.rev = rev;
@@ -124,11 +123,11 @@ const Motore = (() => {
         drop(a.c); s.table[a.m] = o.m; if (o.got !== undefined) hand.push(o.got);
         s.ev = { k: o.got !== undefined ? 'swap' : 'attach', p: id, c: a.c };
       } else if (a.k === 'discard') {
-        if (s.must !== null) err('Devi prima calare la carta presa dagli scarti');
         if (!hand.includes(a.c)) err('Carta non in mano');
+        if (s.took === a.c && hand.length > 1) err('Non puoi scartare la carta appena presa dagli scarti');
         if (!canDiscard(s, id, a.c)) err(isJ(a.c) ? 'Prima di aprire non si scarta il jolly' : 'Questa carta si attacca al tavolo: prima di aprire non puoi scartarla');
         if (hand.length === 1 && !p.turns) err('Non si può chiudere al primo giro');
-        drop(a.c); s.disc.push(a.c); p.turns++; s.drawn = ''; s.snap = null; s.ev = { k: 'discard', p: id, c: a.c };
+        drop(a.c); s.disc.push(a.c); p.turns++; s.drawn = ''; s.took = null; s.snap = null; s.ev = { k: 'discard', p: id, c: a.c };
         if (!hand.length) return finish(s, id);
         refill(s); s.turn = nextIn(s, s.turn);
       } else err('Mossa sconosciuta');
@@ -140,7 +139,7 @@ const Motore = (() => {
     const top = s.disc.pop(); s.stock = shuffle(s.disc); s.disc = [top];
   }
   function finish(s, id) {
-    s.gain = {}; s.snap = null; s.drawn = ''; s.must = null;
+    s.gain = {}; s.snap = null; s.drawn = ''; s.must = null; s.took = null;
     s.players.forEach(p => {
       if (p.out) return;
       const g = id === null ? 0 : s.hands[p.id].reduce((t, c) => t + points(c), 0);
@@ -234,7 +233,7 @@ const Motore = (() => {
       const c = s.disc[s.disc.length - 1];
       return p.opened && c !== undefined && use({ ...s, hands: { ...s.hands, [id]: [...hand, c] } }, id, c) ? { k: 'take' } : { k: 'draw' };
     }
-    if (s.must !== null) return use(s, id, s.must) || { k: 'undo' };
+    const u = hand.includes(s.took) && use(s, id, s.took); if (u) return u; // il computer raccoglie lo scarto solo per usarlo, senno' due avversari se lo passerebbero all'infinito
     const b = fit(hand, left, p.opened ? 'hand' : 'open');
     if (b.g.length && (p.opened || b.g.reduce((t, g) => t + g.v, 0) >= 40)) return { k: 'meld', groups: b.g.map(g => ({ cards: g.cards })) };
     if (p.opened) {
@@ -257,7 +256,7 @@ const Motore = (() => {
       if (s.table.some(m => attach(m, c).length)) k += 5;
       return k - points(c) * (p.opened || s.players.some(q => q.opened) ? .8 : .1);
     };
-    return { k: 'discard', c: hand.filter(c => canDiscard(s, id, c)).sort((a, b) => keep(a) - keep(b))[0] };
+    return { k: 'discard', c: hand.filter(c => canDiscard(s, id, c) && (c !== s.took || hand.length === 1)).sort((a, b) => keep(a) - keep(b))[0] };
   }
 
   // Controllo di uno stato arrivato da un altro telefono

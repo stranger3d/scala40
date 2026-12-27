@@ -314,8 +314,8 @@
 <div class="mid">${stock}${disc(heap || '<div class="slot"></div>')}${buttons}${saying}</div>${my ? `<div class="seat mio">${melds(my)}</div>` : ''}`;
     }
     app.innerHTML = table + `${land ? '' : low}
-<div class="hand" style="--w:${w}px;--lap:${lap}">${rows.map(r => `<div class="hrow">${r.map((c, i) => card(c, `hc ${sel.includes(c) ? 'sel' + (good ? ' yes' : '') : ''} ${c === fresh || c === G.must ? 'new' : ''} ${tint(c)}`, `role="button" tabindex="0" aria-label="${label(c)}" style="${bend(i, r.length, w, land ? 2 : wide)}"`, plus(c))).join('')}</div>`).join('')}</div>
-<div class="acts">${p && !p.out && G.phase === 'play' ? `<button data-a="sort">${byHand ? 'Riordina' : { comb: 'Per seme', suit: 'Per valore', rank: 'Per tris e scale' }[pref.sort]}</button>${G.snap && can && G.ev.k !== 'draw' && G.ev.k !== 'undo' || turn && G.must !== null ? '<button data-a="undo">Annulla</button>' : ''}<button data-a="meld" class="${can && M.options(sel).length ? 'main' : ''}" ${can && M.options(sel).length ? '' : 'disabled'}>Cala</button><button data-a="discard" class="${can && one !== null ? 'main' : ''}" ${can && one !== null ? '' : 'disabled'}>Scarta</button>` : ''}${G.phase !== 'play' ? '<button class="main" data-a="scores">Punteggi</button>' : ''}</div></div>`;
+<div class="hand" style="--w:${w}px;--lap:${lap}">${rows.map(r => `<div class="hrow">${r.map((c, i) => card(c, `hc ${sel.includes(c) ? 'sel' + (good ? ' yes' : '') : ''} ${c === fresh || c === G.took ? 'new' : ''} ${tint(c)}`, `role="button" tabindex="0" aria-label="${label(c)}" style="${bend(i, r.length, w, land ? 2 : wide)}"`, plus(c))).join('')}</div>`).join('')}</div>
+<div class="acts">${p && !p.out && G.phase === 'play' ? `<button data-a="sort">${byHand ? 'Riordina' : { comb: 'Per seme', suit: 'Per valore', rank: 'Per tris e scale' }[pref.sort]}</button>${G.snap && can && G.ev.k !== 'draw' && G.ev.k !== 'undo' ? '<button data-a="undo">Annulla</button>' : ''}<button data-a="meld" class="${can && M.options(sel).length ? 'main' : ''}" ${can && M.options(sel).length ? '' : 'disabled'}>Cala</button><button data-a="discard" class="${can && one !== null ? 'main' : ''}" ${can && one !== null ? '' : 'disabled'}>Scarta</button>` : ''}${G.phase !== 'play' ? '<button class="main" data-a="scores">Punteggi</button>' : ''}</div></div>`;
     fitAll(); document.querySelectorAll('.table,.side').forEach((e, i) => { if (scroll[i]) e.scrollTop = scroll[i]; });
     if (fx && ['open', 'meld', 'attach', 'swap'].includes(fx.e?.k)) ($('.game .mini.new') || $(`[data-p="${fx.e.p}"]`)?.parentNode.lastElementChild)?.scrollIntoView({ block: 'nearest' });
     animate(old, from, was);
@@ -330,7 +330,6 @@
     if (p?.bot) return '<b>Gioca il computer per te</b><button class="gold" data-a="back">Riprendi</button>';
     if (!turn) return `<b>Tocca a ${esc(cur().name)}</b>` + (p?.out ? 'Sei fuori: guardi la partita' : 'Intanto ordina le tue carte');
     if (!G.drawn) return '<b>Tocca a te: pesca</b>' + (p.opened ? 'Dal mazzo o lo scarto' : 'Tocca il mazzo');
-    if (G.must !== null) return `<b>Cala la carta presa</b>${label(G.must)}`;
     return p.opened ? '<b>Cala o attacca</b>Poi scarta una carta' : '<b>Prepara i 40 punti</b>o scarta una carta';
   }
   const LOGO = $('#avvio svg').innerHTML; // corona a tratto unico coi quattro semi alla base
@@ -389,7 +388,7 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
 <h3>Colori in mano</h3><p>Le carte dello stesso colore formano già un tris, un poker o una scala. Tocca il nome sopra la mano per sceglierle tutte insieme. Un colore tenue con il bordo tratteggiato indica due carte a cui ne manca una. Il segno + verde, dopo l'apertura, indica una carta che puoi aggiungere al tavolo.</p>
 <h3>Combinazioni</h3><p>Tre o quattro carte uguali di semi diversi, oppure almeno tre carte in fila dello stesso seme. Nelle scale va un solo jolly, in un tris o in un poker anche due. L'asso sta prima del 2 o dopo il re.</p>
 <h3>Apertura</h3><p>La prima volta devi calare almeno 40 punti dalla tua mano. Le figure valgono 10, l'asso 11 (1 se sta prima del 2), il jolly quanto la carta che sostituisce.</p>
-<h3>Dopo l'apertura</h3><p>Puoi attaccare carte alle combinazioni di tutti, prendere un jolly mettendo al suo posto la carta vera e raccogliere l'ultimo scarto, se lo cali subito. In un tris con il jolly va bene uno qualsiasi dei semi che mancano.</p>
+<h3>Dopo l'apertura</h3><p>Puoi attaccare carte alle combinazioni di tutti, prendere un jolly mettendo al suo posto la carta vera e raccogliere l'ultimo scarto al posto di pescare. La carta raccolta puoi tenerla in mano, ma non scartarla nello stesso turno. In un tris con il jolly va bene uno qualsiasi dei semi che mancano.</p>
 <h3>Scarto e chiusura</h3><p>Prima di aprire non puoi scartare un jolly o una carta che si attacca al tavolo. Si chiude scartando l'ultima carta, mai al primo giro. Se scarti e tutto il resto della mano si può calare, il gioco lo cala da solo e chiude.</p>
 <h3>Punti</h3><p>Chi non chiude paga le carte rimaste: jolly 25, asso 11, figure 10, le altre il loro valore. Chi arriva al limite è eliminato, l'ultimo rimasto vince.</p>${NET ? '<h3>Partita a distanza</h3><p>Le carte degli altri non si vedono, ma non c\'è un arbitro centrale: un esperto potrebbe riuscire a leggerle dal proprio telefono. Va bene tra amici, non per giocare a soldi.</p>' : ''}<button class="main" data-a="close">Ho capito</button>`;
 
