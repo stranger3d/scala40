@@ -22,7 +22,7 @@ const sh = c => execSync('adb ' + c).toString(), dorme = ms => new Promise(r => 
   sh('shell input keyevent 4'); await dorme(1500); A(!/mResumedActivity.*scala40|topResumedActivity.*scala40/.test(sh('shell dumpsys activity activities')), 'Indietro non mette l\'app da parte'); sh('shell am start -n io.github.stranger3d.scala40/.MainActivity'); await dorme(2500); A.equal(await p.locator('.hc').count(), 13); console.log('uscita e rientro: partita ancora li\'');
   foto('8-tavolo-dopo');
   // la scelta del file apre quella di Android
-  await tocca('[data-a=menu]'); await dorme(600); await tocca('#sheet [data-a=settings]'); await dorme(900); await tocca('#sheet [data-a=mazzo]'); await dorme(600); await tocca('#sheet [data-a=scegli]'); await dorme(3500); foto('8b-file');
+  await tocca('[data-a=menu]'); await dorme(600); await tocca('#sheet [data-a=settings]'); await dorme(900); await tocca('#sheet [data-a=mazzo]'); await dorme(600); sh('shell input keyevent 4'); await dorme(1200); A.equal(await p.evaluate(() => document.querySelector('#sheet').dataset.k), 'set', 'Indietro da Carica mazzo'); await tocca('#sheet [data-a=mazzo]'); await dorme(600); await tocca('#sheet [data-a=scegli]'); await dorme(3500); foto('8b-file');
   A(/documentsui|photopicker|mediaprovider/i.test(sh('shell dumpsys activity activities').match(/topResumedActivity.*/)?.[0] || ''), 'la scelta del file non si apre'); console.log('scelta del file aperta'); sh('shell input keyevent 4'); await dorme(1200); sh('shell am start -n io.github.stranger3d.scala40/.MainActivity'); await dorme(800);
   // stanza con gli amici sulla rete vera
   await p.evaluate(() => { location.hash = 'PROVA' + Math.random().toString(36).slice(2, 7).toUpperCase(); }); await dorme(9000); foto('5-stanza');

@@ -3,6 +3,8 @@
 set -u; P=io.github.stranger3d.scala40; mkdir -p foto; foto() { adb exec-out screencap -p > foto/$1.png; }
 adb shell cmd overlay enable com.android.internal.display.cutout.emulation.hole || true
 adb shell settings put secure immersive_mode_confirmations confirmed; sleep 2
+adb shell settings put global hide_error_dialogs 1 # l'emulatore e' lento: gli avvisi di altre app coprirebbero il gioco
+sleep 15
 adb install -r apk/debug.apk && adb logcat -c
 adb shell am start -W -n $P/.MainActivity; foto 1-apertura; sleep 9; foto 2-home
 PID=$(adb shell pidof $P | tr -d '\r'); adb forward tcp:9333 localabstract:webview_devtools_remote_$PID

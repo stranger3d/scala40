@@ -7,7 +7,7 @@
   const stanza = () => decodeURIComponent(location.hash.slice(1));
   Object.defineProperty(navigator, 'share', { configurable: true, value: async () => nativo('condividi', { testo: `Giochiamo a Scala 40! Apri il link e scrivi il tuo nome: ${SITO}#${stanza()}\nSe hai l'app, scrivi il codice ${stanza()}` }) });
   // Indietro: vero se ha chiuso qualcosa nel gioco
-  window.indietro = () => { const b = document.querySelector('#sheet:not([hidden]) [data-a=close]'); b?.click(); return !!b; };
+  window.indietro = () => { const f = document.querySelector('#sheet:not([hidden])'), b = f && (f.querySelector('[data-a=close]') || [...f.querySelectorAll('button')].find(x => x.textContent === 'Annulla')); b?.click(); return !!b || f?.dataset.k === 'mazzo'; };
   // con gli amici, se l'app e' in secondo piano, avvisa quando tocca a me
   let era = false;
   new MutationObserver(() => { const tocca = document.title.startsWith('Tocca a te'); if (tocca && !era && stanza()) nativo('avvisa'); era = tocca; }).observe(document.querySelector('title'), { childList: true, characterData: true, subtree: true });
