@@ -13,8 +13,11 @@ PID=$(adb shell pidof $P | tr -d '\r'); adb forward tcp:9333 localabstract:webvi
 timeout 240 node prova/telefono.cjs; ESITO=$?
 adb logcat -d | grep -E "AndroidRuntime|FATAL|$P.*(Error|Exception)|Capacitor/Console.*Error" | head -30
 timeout 280 node prova/aggiorna.cjs || ESITO=1
+adb install -r apk/mazzo-debug.apk && timeout 200 node prova/mazzo.cjs || ESITO=1
 # la versione da consegnare deve almeno aprirsi
 adb uninstall $P; adb install apk/prova-firmata.apk && adb logcat -c && adb shell am start -W -n $P/.MainActivity; sleep 9; foto 9-consegna
 adb shell pidof $P || { echo 'la versione da consegnare si chiude'; adb logcat -d | grep -A15 FATAL; ESITO=1; }
-adb logcat -d -s Aggiornamento | tail -3
+adb uninstall io.github.stranger3d.creamazzo; adb install apk/prova-firmata-mazzo.apk; adb shell am start -W -n io.github.stranger3d.creamazzo/$P.MainActivity; sleep 7; foto 9b-consegna-mazzo
+adb shell pidof io.github.stranger3d.creamazzo || { echo 'Crea mazzo si chiude'; ESITO=1; }
+adb logcat -d -s Aggiornamento | tail -5
 exit $ESITO

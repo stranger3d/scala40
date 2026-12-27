@@ -7,7 +7,7 @@ permissions:
 jobs:
   app:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     defaults: { run: { working-directory: app } }
     env: { NUMERO: '${{ github.run_number }}' }
     steps:
@@ -21,10 +21,12 @@ jobs:
       - name: Prepara i pacchetti
         run: |
           mkdir apk; B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); O=android/app/build/outputs/apk
-          cp $O/debug/app-debug.apk apk/debug.apk
-          $B/zipalign -P 16 -f 4 $O/release/app-release-unsigned.apk apk/da-firmare.apk
-          $B/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --out apk/prova-firmata.apk apk/da-firmare.apk
-          $B/aapt2 dump badging apk/da-firmare.apk | grep -E "^package|sdk|uses-permission|label:"; ls -la apk
+          cp $O/gioco/debug/app-gioco-debug.apk apk/debug.apk; cp $O/mazzo/debug/app-mazzo-debug.apk apk/mazzo-debug.apk
+          for g in gioco: mazzo:-mazzo; do
+            $B/zipalign -P 16 -f 4 $O/${g%:*}/release/app-${g%:*}-release-unsigned.apk apk/da-firmare${g#*:}.apk
+            $B/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --out apk/prova-firmata${g#*:}.apk apk/da-firmare${g#*:}.apk
+            $B/aapt2 dump badging apk/da-firmare${g#*:}.apk | grep -E "^package|sdk|uses-permission|label:"
+          done; ls -la apk
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: app/apk/da-firmare.apk }
       - name: Accende la virtualizzazione
@@ -53,5 +55,7 @@ jobs:
           for f in foto/*.png; do convert $f -resize 400x400 -quality 60 /tmp/p.jpg && echo "FOTO $(basename $f .png) $(base64 -w0 /tmp/p.jpg)"; done
       - name: APK nel registro
         run: |
-          echo "APK sha256 $(sha256sum < apk/da-firmare.apk | cut -c1-64)"
-          base64 -w 20000 apk/da-firmare.apk | sed 's/^/APK64 /'
+          for g in "" -mazzo; do
+            echo "APK$g sha256 $(sha256sum < apk/da-firmare$g.apk | cut -c1-64)"
+            base64 -w 20000 apk/da-firmare$g.apk | sed "s/^/APK64$g /"
+          done

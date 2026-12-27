@@ -1,0 +1,18 @@
+// "Crea mazzo": si apre, vede la fotocamera, e il mazzo arriva nel gioco
+const A = require('assert'), { execSync } = require('child_process'), G = 'io.github.stranger3d.scala40', M = 'io.github.stranger3d.creamazzo';
+const sh = c => execSync('adb ' + c).toString(), dorme = ms => new Promise(r => setTimeout(r, ms)), foto = n => sh(`exec-out screencap -p > foto/${n}.png`), pagina = async p => { sh(`forward tcp:9333 localabstract:webview_devtools_remote_${sh('shell pidof ' + p).trim()}`); return require('./pagina.cjs')(); };
+(async () => {
+  sh('shell am force-stop ' + G); sh(`shell pm grant ${M} android.permission.CAMERA`); sh(`shell am start -W -n ${M}/${G}.MainActivity`); await dorme(9000); foto('m1-fotocamera');
+  let x = await pagina(M); console.log('fotocamera', await x.p.evaluate(() => { const v = document.querySelector('.cam video'); return [v.videoWidth, v.videoHeight, document.querySelector('.vuoto')?.innerText || 'accesa', typeof ImageCapture, getComputedStyle(document.documentElement).getPropertyValue('--st')].join(' '); }));
+  A(await x.p.evaluate(() => document.querySelector('.cam video').videoWidth > 0), 'la fotocamera non si accende');
+  await x.p.evaluate(async () => { // un mazzo finto, gia' fotografato
+    const D = await new Promise(r => { const q = indexedDB.open('creamazzo', 1); q.onsuccess = () => r(q.result); }), t = D.transaction('carte', 'readwrite').objectStore('carte');
+    const L = await Promise.all(Array.from({ length: 56 }, (_, k) => new Promise(r => { const c = document.createElement('canvas'); c.width = 400; c.height = 560; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 400, 560); g.fillStyle = `hsl(${k * 27} 80% 45%)`; g.fillRect(60, 80, 280, 400); g.font = '90px sans-serif'; g.fillText(k, 20, 76); c.toBlob(b => r(b), 'image/webp', .9); })));
+    const w = D.transaction('carte', 'readwrite'); L.forEach((b, k) => w.objectStore('carte').put({ img: b, foto: b, p: [[0, 0], [400, 0], [400, 560], [0, 560]], male: false }, k)); await new Promise(r => { w.oncomplete = r; }); D.close(); location.reload();
+  }).catch(() => { }); x.chiudi(); await dorme(5000); x = await pagina(M); A.equal(await x.p.evaluate(() => document.querySelector('.n b').textContent), '56'); foto('m2-tavola');
+  await x.p.evaluate(() => { document.querySelector('[data-a=manda]').click(); }); x.chiudi(); await dorme(16000); foto('m3-gioco');
+  A(/topResumedActivity.*scala40\//.test(sh('shell dumpsys activity activities')), 'il gioco non si e\' aperto'); x = await pagina(G); A.match(await x.p.evaluate(() => document.querySelector('#sheet').innerText), /54 carte e 2 dorsi/); console.log('mazzo arrivato nel gioco');
+  await x.p.evaluate(() => { document.querySelector('[data-a=usa]').click(); }); await dorme(2500); A.equal(await x.p.evaluate(() => document.documentElement.dataset.mazzo + ' ' + document.querySelectorAll('#defs image').length), '6 54'); foto('m4-usato'); x.chiudi(); console.log('mazzo in uso');
+  // anche a gioco gia' aperto
+  sh(`shell am start -W -n ${M}/${G}.MainActivity`); await dorme(2500); x = await pagina(M); await x.p.evaluate(() => { document.querySelector('[data-a=manda]').click(); }); x.chiudi(); await dorme(13000); x = await pagina(G); A.match(await x.p.evaluate(() => document.querySelector('#sheet').innerText), /54 carte e 2 dorsi/); x.chiudi(); console.log('Crea mazzo ok'); process.exit(0);
+})().catch(e => { console.log('ERRORE Crea mazzo', e.message); try { foto('errore-mazzo'); } catch (z) { } console.log(sh('logcat -d').split('\n').filter(r => /AndroidRuntime|Capacitor|FATAL/.test(r)).slice(-25).join('\n')); process.exit(1); });
