@@ -1,0 +1,13 @@
+// Copia il gioco web in www/ e lo adatta all'app: node prepara.cjs
+const fs = require('fs'), path = require('path'), da = path.join(__dirname, '..'), a = path.join(__dirname, 'www');
+fs.rmSync(a, { recursive: true, force: true }); fs.mkdirSync(a);
+for (const f of ['gioco.js', 'motore.js', 'carte.js', 'mazzi.js', 'rete.js', 'mqtt.min.js', 'mqtt.LICENSE.md']) fs.copyFileSync(path.join(da, f), path.join(a, f));
+fs.cpSync(path.join(da, 'font'), path.join(a, 'font'), { recursive: true }); fs.copyFileSync(path.join(__dirname, 'app.js'), path.join(a, 'app.js'));
+// l'app e' sempre a schermo intero: valgono le regole che il sito usa quando e' installato
+const css = fs.readFileSync(path.join(da, 'stile.css'), 'utf8').replaceAll(/@media\(display-mode:\w+\),\(display-mode:\w+\)\{/g, '@media all{').replaceAll(/ and \(display-mode:\w+\)/g, '');
+let html = fs.readFileSync(path.join(da, 'index.html'), 'utf8').split('\n').filter(r => !/rel="(manifest|icon|apple-touch-icon)"|og:|name="robots"|claude:search/.test(r)).join('\n');
+const prima = '<script src="mqtt.min.js"></script>';
+if (css.includes('display-mode') || !css.includes('@media all{') || !html.includes(prima)) throw Error('Il gioco web e\' cambiato: aggiornare prepara.cjs');
+html = html.replace(prima, '<script src="app.js"></script>\n' + prima);
+fs.writeFileSync(path.join(a, 'stile.css'), css); fs.writeFileSync(path.join(a, 'index.html'), html);
+console.log('www pronta');

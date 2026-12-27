@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.stranger3d.scala40",
+  "appName": "Dal Colorato",
+  "webDir": "www",
+  "backgroundColor": "#1d446e",
+  "android": { "backgroundColor": "#1d446e" },
+  "plugins": { "SystemBars": { "insetsHandling": "disable", "hidden": true } }
+}
