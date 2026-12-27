@@ -1,0 +1,26 @@
+DAL COLORATO: FILE BASE PER DISEGNARE UN MAZZO
+
+mazzo-base-illustrator.svg   per Illustrator: un gruppo con nome per ogni carta, scritte già in tracciati
+mazzo-base-photoshop.psd     per Photoshop: un livello per ogni carta, raccolti per seme
+mazzo-base.png               lo stesso foglio in PNG, per qualsiasi altro programma
+
+IL FOGLIO
+13 carte per riga: cuori, quadri, fiori, picche, dall'asso al re. Nell'ultima riga jolly rosso, jolly nero, dorso 1, dorso 2.
+                        SVG            PSD e PNG
+Foglio                  3530 x 1870    7060 x 3740 px
+Carta                   250 x 350      500 x 700 px
+Margine e distanza      20             40 px
+Raggio degli angoli     19             38 px
+
+COME SI FA
+1. Sostituisci i disegni restando dentro ogni carta. Il livello "Guide da nascondere" mostra il bordo (azzurro) e l'area sicura (rosa).
+2. Spegni le guide.
+3. Esporta il foglio intero in PNG, a qualsiasi grandezza. In Illustrator: Esporta come, PNG, con "Usa tavole disegno".
+   Va bene anche l'SVG: converti prima i testi in tracciati e incorpora le immagini.
+4. Nel gioco: Impostazioni, "Carica un mazzo tuo", "Scegli il file".
+
+BUONO A SAPERSI
+- Le carte cancellate dal foglio restano quelle di base: puoi cambiare solo i dorsi o solo le figure.
+- Se nel gioco scegli l'immagine di una carta sola (proporzione 5:7), diventa il dorso.
+- In mano le carte si sovrappongono: lascia numero e seme nell'angolo in alto a sinistra.
+- Le carte piccole calate sul tavolo restano quelle del gioco, per leggerle bene.

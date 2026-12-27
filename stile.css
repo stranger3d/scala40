@@ -306,3 +306,9 @@ h1{font:800 min(11vw,46px)/1 Sora,system-ui,sans-serif;letter-spacing:-.06em;mar
 @media(max-width:600px) and (display-mode:standalone),(max-width:600px) and (display-mode:fullscreen){
 html[data-veste]:not([data-veste="0"]) #app .acts button:first-of-type{border-bottom-left-radius:24px}html[data-veste]:not([data-veste="0"]) #app .acts button:last-of-type{border-bottom-right-radius:24px}
 }
+/* mazzo disegnato da chi gioca */
+.vesti.mio>div{grid-column:span 2;display:grid;gap:7px}#sheet .mio>div button{display:block;padding:0 12px;font-size:15px}
+.foglio{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}.foglio .card{width:100%;height:auto;aspect-ratio:5/7;border-radius:4px;background-size:cover}.foglio .no{opacity:.35}
+#sheet .btn{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;font-weight:700;background:#eceeed;color:var(--ink);min-height:48px;border-radius:999px}
+#sheet .err{color:#b3202c;font-weight:700}
+.backs.tre{grid-template-columns:repeat(3,minmax(0,1fr))}
