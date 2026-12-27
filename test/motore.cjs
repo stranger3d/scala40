@@ -30,6 +30,10 @@ no(base([...fig]), { k: 'meld', groups: [{ cards: fig }] }, /scartare/);
 no(base([...fig, c('c', 2)], { turns: 0 }), { k: 'meld', groups: [{ cards: fig }] }, /primo giro/);
 s = M.act(base([...fig, c('c', 2)]), 'a', { k: 'meld', groups: [{ cards: fig }] }); s = M.act(s, 'a', { k: 'discard', c: c('c', 2) });
 A.equal(s.closer, 'a'); A.equal(s.gain.a, 0); A(s.gain.b > 0);
+// la carta scoperta: solo il primo che pesca, anche senza aver aperto
+{ const s = M.newGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], 101, 1), x = s.disc[0], p = s.players[s.turn].id, q = s.players.find(z => z.id !== p).id, t = M.act(s, p, { k: 'take' });
+  A(t.hands[p].includes(x) && t.hands[p].length === 14 && !t.disc.length && M.valid(t)); A.throws(() => M.act(t, p, { k: 'discard', c: x }), /appena presa/); const via = t.hands[p].find(z => z !== x && M.canDiscard(t, p, z)), n = M.act(t, p, { k: 'discard', c: via });
+  A.equal(n.disc.length, 1); A.throws(() => M.act(n, q, { k: 'take' }), /aprire/); A.deepEqual(M.act(t, p, { k: 'undo' }).disc, [x]); let d = M.act(s, p, { k: 'draw' }); d = M.act(d, p, { k: 'discard', c: d.hands[p].find(z => M.canDiscard(d, p, z)) }); A.throws(() => M.act(d, q, { k: 'take' }), /aprire/); }
 // dopo l'apertura lo scarto si prende liberamente, ma non si riscarta subito
 { const b = base([c('c', 2), c('q', 9)]); b.drawn = ''; no(b, { k: 'take' }, /aprire/); b.players[0].opened = true; const x = b.disc.at(-1), t = M.act(b, 'a', { k: 'take' });
   A(t.hands.a.includes(x)); A(M.valid(t)); no(t, { k: 'discard', c: x }, /appena presa/); no(t, { k: 'draw' }, /già pescato/); const f = M.act(t, 'a', { k: 'discard', c: c('q', 9) }); A(f.hands.a.includes(x)); A.equal(f.took, null); A.equal(M.act(t, 'a', { k: 'undo' }).disc.at(-1), x); }
