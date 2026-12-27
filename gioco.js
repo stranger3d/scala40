@@ -6,7 +6,8 @@
   const NET = !!window.mqtt && typeof Rete === 'function'; // senza rete resta il gioco contro il computer
   const ROOM = NET ? decodeURIComponent(location.hash.slice(1)).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) : '';
   const BOTS = ['Ada', 'Bruno', 'Carla', 'Dino', 'Elsa'];
-  const me = store('io') || { id: Math.random().toString(36).slice(2, 12), name: '' }; store('io', me);
+  const io = store('io') || { id: Math.random().toString(36).slice(2, 12), name: '' }; store('io', io);
+  const chi = room => store('id-' + room) || io.id, me = { id: ROOM ? chi(ROOM) : io.id, name: io.name }; // in una stanza posso aver ripreso il posto che avevo su un altro telefono
   const pref = store('pref') || { n: 2, limit: 101 }; pref.modo ??= 0;
   if (!pref.v) { pref.v = 3; pref.sort = 'comb'; } // dalla versione 3 la mano parte ordinata per combinazioni
   for (const [k, v] of Object.entries({ veste: 0, felt: 0, back: 0, felt1: 0, back1: 1, felt2: 0, back2: 4, back3: 0, back4: 0, back5: 0, back6: 0, suono: 1, vibra: 1 })) if (!Number.isInteger(pref[k])) pref[k] = v;
@@ -249,16 +250,22 @@
     f.classList.remove('s', 'fest'); void f.offsetWidth; f.classList.add('s');
     clearTimeout(flash.t); flash.t = setTimeout(() => { f.classList.remove('s'); f.innerHTML = ''; }, 1700 + ms.length * 250);
   }
-  // Ultima partita a distanza, per ritrovarla nella schermata iniziale
+  // Le partite a distanza, per ritrovarle tutte nella schermata iniziale: { stanza: ultima volta }, 0 se tolta
+  const GIORNI = 90 * 864e5;
   function remember() {
     const here = net?.players().some(p => p.id === me.id);
-    if (here || G && G.phase !== 'over' && mine()) store('ultima', { room: ROOM, t: Date.now() });
+    if (here || G && G.phase !== 'over' && mine()) { const L = store('partite') || {}; L[ROOM] = Date.now(); store('partite', L); }
   }
+  const dimentica = room => { const L = store('partite') || {}; L[room] = 0; store('partite', L); };
   function ongoing() {
-    const u = store('ultima'); if (!u || !/^[A-Z0-9]{1,12}$/.test(u.room) || Date.now() - u.t > 7 * 864e5) return null;
-    const g = store('stanza-' + u.room), on = g && M.valid(g) && g.phase !== 'over' && M.player(g, me.id);
-    return { room: u.room, text: on ? 'Mano ' + g.round + ' con ' + g.players.filter(p => p.id !== me.id).map(p => p.name).join(', ') : 'Codice ' + u.room + ', sala d\'attesa' };
+    const L = store('partite') || {}, u = store('ultima'); if (u && !(u.room in L)) L[u.room] = u.t;
+    for (const k of Object.keys(localStorage)) { const c = k.startsWith('dc40-stanza-') && k.slice(12); if (c && !(c in L)) L[c] = store('stanza-' + c)?.gid || 0; } // giocate prima che ci fosse l'elenco
+    return Object.entries(L).filter(([c, t]) => t && /^[A-Z0-9]{1,12}$/.test(c) && Date.now() - t < GIORNI).map(([room, t]) => {
+      const g = store('stanza-' + room), id = chi(room); if (!g || !M.valid(g) || !M.player(g, id)) return { room, t, k: 1, con: 'Sala d\'attesa', text: 'Codice ' + room };
+      const tocca = g.players[g.turn], w = M.player(g, g.winner), over = g.phase === 'over'; return { room, t, k: over ? 2 : 0, con: 'Con ' + g.players.filter(p => p.id !== id).map(p => p.name).join(', '), text: over ? 'Finita' + (w ? w.id === id ? ', hai vinto' : ', ha vinto ' + w.name : '') : 'Mano ' + g.round + (g.phase === 'play' ? tocca.id === id ? ', tocca a te' : ', tocca a ' + tocca.name : '') };
+    }).sort((a, b) => a.k - b.k || b.t - a.t);
   }
+  let tutte = false; // elenco delle partite aperto per intero
   let torno = 0; // fino a quando insistere per riprendere il posto dal computer
   function comeBack() { const s = JSON.parse(JSON.stringify(G)); M.player(s, me.id).bot = false; s.rev++; s.ev = { k: 'back', p: me.id }; commit(s); }
   function play(a) { try { const s = M.act(G, me.id, a); return commit(s); } catch (e) { toast(e.message); return false; } }
@@ -338,7 +345,7 @@
   let born = false; // l'animazione del logo si vede solo all'apertura
   function lobby() {
     page = 'home';
-    const saved = G && G.phase !== 'over' && !ROOM, back = ROOM ? null : ongoing(), live = net?.live(), P = net?.players() || [], joined = P.some(p => p.id === me.id), seg = (k, list) => `<div class="seg">${list.map(([v, t]) => `<button data-set="${k}" data-v="${v}" aria-pressed="${pref[k] === v}">${t}</button>`).join('')}</div>`;
+    const saved = G && G.phase !== 'over' && !ROOM, back = ROOM ? [] : ongoing(), live = net?.live(), P = net?.players() || [], joined = P.some(p => p.id === me.id), seg = (k, list) => `<div class="seg">${list.map(([v, t]) => `<button data-set="${k}" data-v="${v}" aria-pressed="${pref[k] === v}">${t}</button>`).join('')}</div>`;
     const typed = $('#name')?.value ?? me.name, focus = document.activeElement?.id, code = $('#code')?.value || '', y = $('.home')?.scrollTop;
     const limit = `<div><div class="lab">Si gioca</div>${seg('limit', [[0, 'Mano secca'], [101, 'A 101'], [201, 'A 201']])}</div>`, name = `<div><label class="lab" for="name">Il tuo nome</label><input id="name" maxlength="14" autocomplete="off" placeholder="Scrivi il tuo nome" value="${esc(typed)}"></div>`;
     const amici = `<p class="note">Crea la partita e manda il link: ognuno gioca dal suo telefono.</p><button class="gold" data-a="create">Crea una partita</button><div class="row"><input id="code" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Hai un codice?" aria-label="Codice della partita" value="${esc(code)}"><button class="fit" data-a="enter">Vai</button></div>`;
@@ -346,8 +353,8 @@
 <div class="box"><div class="row"><div><div class="lab">Codice della partita</div><div class="code">${ROOM}</div></div><button class="fit main" data-a="invite">Invita</button></div>
 ${live ? '' : '<p class="note">Mi collego…</p>'}${P.length ? `<div class="who">${P.map(p => `<span>${esc(p.name)}${p.id === me.id ? ' (tu)' : ''}</span>`).join('')}</div>` : live ? '<p class="note">Non è ancora entrato nessuno.</p>' : ''}
 ${G && G.phase !== 'over' && mine() ? '<button class="gold" data-a="resume">Torna al tavolo</button>' : joined ? limit + `<button class="gold" data-a="start" ${live && P.length > 1 && P.length < 7 ? '' : 'disabled'}>${P.length > 6 ? 'Al massimo 6 giocatori' : P.length > 1 ? 'Dai le carte' : 'Aspetta almeno un altro giocatore'}</button><button data-a="leave">Esci dalla partita</button>` : name + `<button class="gold" data-a="join" ${live ? '' : 'disabled'}>Entra</button>`}
-${G && G.phase !== 'over' && !mine() ? '<p class="note">C\'è già una partita in corso: entrerai alla prossima.</p>' : ''}</div><button data-a="chat">Chat${badge()}</button><button data-a="alone">Gioca contro il computer</button>` : `
-${back ? `<div class="box on"><h2>Partita in corso</h2><p class="note">Con gli amici. ${esc(back.text)}</p><div class="row"><button class="gold" data-a="rejoin">Rientra</button><button class="fit" data-a="forget">Togli</button></div></div>` : ''}${saved ? `<div class="box on"><h2>Partita in corso</h2><p class="note">Contro il computer. Mano ${G.round}, ${G.players.length - 1} ${G.players.length > 2 ? 'avversari' : 'avversario'}</p><button class="gold" data-a="resume">Rientra</button></div>` : ''}
+${G && G.phase !== 'over' && !mine() ? `<p class="note">C'è già una partita in corso: entrerai alla prossima. Se la giocavi da un altro telefono, riprendi il tuo posto.</p><div class="who">${G.players.map(p => `<button data-a="posto" data-r="${esc(p.id)}">Sono ${esc(p.name)}</button>`).join('')}</div>` : ''}</div><button data-a="chat">Chat${badge()}</button><button data-a="alone">Gioca contro il computer</button>` : `
+${back.length ? `<div class="box ${back[0].k ? '' : 'on'}"><h2>Partite con gli amici</h2><div class="partite">${back.slice(0, tutte ? 99 : 3).map(x => `<div class="row"><button data-a="rejoin" data-r="${x.room}"><b>${esc(x.con)}</b><small>${esc(x.text)}</small></button><button class="fit" data-a="forget" data-r="${x.room}" aria-label="Togli la partita: ${esc(x.con)}">×</button></div>`).join('')}</div>${back.length > 3 && !tutte ? `<button data-a="tutte">Mostra tutte (${back.length})</button>` : ''}</div>` : ''}${saved ? `<div class="box on"><h2>Partita in corso</h2><p class="note">Contro il computer. Mano ${G.round}, ${G.players.length - 1} ${G.players.length > 2 ? 'avversari' : 'avversario'}</p><button class="gold" data-a="resume">Rientra</button></div>` : ''}
 <div class="box">${name}${NET ? seg('modo', [[0, 'Col computer'], [1, 'Con gli amici']]) : ''}<div class="modo">${NET && pref.modo ? amici : `<div><div class="lab">Avversari</div>${seg('n', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']])}</div>${limit}<button class="${saved ? 'main' : 'gold'}" data-a="solo">${saved ? 'Nuova partita' : 'Gioca'}</button>`}</div></div>
 ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più telefoni il gioco va prima messo online.</p>'}`) + `<div class="row trio"><button data-a="rules">Regole</button><button data-a="ranking">Classifica</button><button data-a="settings">Impostazioni</button>${ask ? '<button data-a="install">Installa</button>' : ''}</div></div></div>`;
     if (y) $('.home').scrollTop = y;
@@ -423,7 +430,7 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
     if (fine) { const n = hand().length, s = staged, k = sel; staged = []; sel = []; if (commit(fine)) { if (n > 1) toast('Ho calato tutto io: hai chiuso!', 3200); render(); } else { staged = s; sel = k; } return; }
     const keep = staged; staged = []; if (play({ k: 'discard', c })) { sel = []; render(); } else { staged = keep; render(); }
   }
-  const named = () => { const n = ($('#name')?.value ?? me.name).trim().slice(0, 14); me.name = n; store('io', me); return n; };
+  const named = () => { const n = ($('#name')?.value ?? me.name).trim().slice(0, 14); me.name = io.name = n; store('io', io); return n; };
   const begin = players => { const s = M.newGame(players, pref.limit, Math.max(Date.now(), (G?.gid || 0) + 1)); page = 'game'; close(); if (!commit(s)) page = 'home'; };
   const solo = () => begin([{ id: me.id, name: me.name || 'Tu' }, ...BOTS.filter(b => b !== me.name).slice(0, pref.n).map((b, i) => ({ id: 'pc' + i, name: b, bot: true }))]);
   const A = {
@@ -440,8 +447,10 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
     zeroyes: () => { store('storia', []); ranking(); },
     smile: () => show(`<div class="ctop"><h2>Reazioni</h2><button data-a="close">Chiudi</button></div><div class="reacts">${REACT.map((x, i) => `<button data-react="${i}" class="${i < 8 ? 'em' : ''}">${x}</button>`).join('')}</div>`, 'smile'),
     send: () => { const i = $('#msg'), x = i.value.trim(); if (!x) return; if (!net.live()) return toast('Aspetta il collegamento'); const name = mine()?.name || me.name; if (!name) return toast('Prima entra con il tuo nome'); i.value = ''; net.say(me.id, name, x); i.focus(); },
-    rejoin: () => { const u = ongoing(); if (u) location.hash = u.room; },
-    forget: () => { store('ultima', null); render(); },
+    rejoin: t => { location.hash = t.dataset.r; }, tutte: () => { tutte = true; render(); },
+    posto: t => { const p = M.player(G, t.dataset.r); if (p) show(`<h2>Sei ${esc(p.name)}?</h2><p>Continui la partita da qui con le sue carte. Non usarla più dall'altro telefono.</p><button class="main" data-a="postosi" data-r="${esc(p.id)}">Riprendi il posto</button><button data-a="close">Annulla</button>`); },
+    postosi: t => { const p = M.player(G, t.dataset.r); if (!p) return close(); if (net.players().some(x => x.id === me.id)) net.setPlayer({ id: me.id, name: me.name, joined: 0, gone: true }); if (!io.name) { io.name = p.name; store('io', io); } store('id-' + ROOM, p.id); setTimeout(() => location.reload(), 500); },
+    forget: t => { dimentica(t.dataset.r); render(); },
     close, rules: () => show(RULES), scores,
     resume: () => { page = 'game'; sheet = ''; render(); drive(); },
     solo: () => { named(); solo(); },
@@ -451,7 +460,7 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
     enter: () => { const c = $('#code').value.trim(); if (c) location.hash = c; },
     alone: () => { location.hash = ''; },
     join: () => { const n = named(); if (!n) return toast('Scrivi il tuo nome'); if (net.players().some(p => p.id !== me.id && p.name.toLowerCase() === n.toLowerCase())) return toast('Nome già usato'); net.setPlayer({ id: me.id, name: n, joined: Date.now() }); },
-    leave: () => { store('ultima', null); net.setPlayer({ id: me.id, name: me.name, joined: 0, gone: true }); },
+    leave: () => { dimentica(ROOM); net.setPlayer({ id: me.id, name: me.name, joined: 0, gone: true }); },
     start: () => begin(net.players().map(p => ({ id: p.id, name: p.name }))),
     invite: async () => { const url = location.href; if (navigator.share) { try { await navigator.share({ title: 'Scala 40', text: 'Giochiamo a Scala 40! Apri il link e scrivi il tuo nome:', url }); } catch (e) { } return; } try { await navigator.clipboard.writeText(url); toast('Link copiato'); } catch (e) { show(`<h2>Copia il link</h2><p style="overflow-wrap:anywhere">${esc(url)}</p><button data-a="close">Chiudi</button>`); } },
     install: () => { ask?.prompt(); ask = null; render(); },
@@ -467,7 +476,7 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
     const t = e.target.closest('[data-a],[data-m],[data-g],[data-set],[data-pick],[data-comb],[data-react]');
     if (e.target.id === 'sheet') return close();
     if (!t || t.disabled) return; const d = t.dataset;
-    if (d.a) A[d.a]();
+    if (d.a) d.r ? A[d.a](t) : A[d.a]();
     else if (d.react) { close(); if (!net?.live()) return toast('Aspetta il collegamento'); if (Date.now() - lastReact < 900) return; lastReact = Date.now(); net.react(me.id, +d.react); }
     else if (d.comb) { const c = d.comb.split(',').map(Number); sel = c.length === sel.length && c.every(x => sel.includes(x)) ? [] : c; render(); }
     else if (d.pick) { close(); pick(+d.pick); }
