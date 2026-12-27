@@ -12,7 +12,9 @@ adb shell am start -W -n $P/.MainActivity; foto 1-apertura; sleep 9; foto 2-home
 PID=$(adb shell pidof $P | tr -d '\r'); adb forward tcp:9333 localabstract:webview_devtools_remote_$PID
 timeout 240 node prova/telefono.cjs; ESITO=$?
 adb logcat -d | grep -E "AndroidRuntime|FATAL|$P.*(Error|Exception)|Capacitor/Console.*Error" | head -30
+timeout 280 node prova/aggiorna.cjs || ESITO=1
 # la versione da consegnare deve almeno aprirsi
 adb uninstall $P; adb install apk/prova-firmata.apk && adb logcat -c && adb shell am start -W -n $P/.MainActivity; sleep 9; foto 9-consegna
 adb shell pidof $P || { echo 'la versione da consegnare si chiude'; adb logcat -d | grep -A15 FATAL; ESITO=1; }
+adb logcat -d -s Aggiornamento | tail -3
 exit $ESITO
