@@ -20,6 +20,7 @@ const BASE = process.env.BASE || 'http://localhost:8123/', BROKER = process.env.
   const giusta = 'Bruno 1 5 2 | Ada 1 4 2 | Carla 0 0 2';
   for (const p of ps) await tabella(p, giusta);
   const d = await phone('Dino', [], '', { partite: { [room]: ora } }); await tabella(d, giusta); // dalla schermata iniziale, senza rientrare nella stanza
+  await ps[2].waitForTimeout(1500); // ricaricata, la apre prima ancora di essere collegata
   await ps[2].reload(); await ps[2].locator('[data-a=ranking]').first().waitFor(); await tabella(ps[2], giusta);
   assert.deepEqual(errs, []); await b.close(); console.log('classifica uguale su tutti i telefoni');
 })().catch(e => { console.error(e); process.exit(1); });
