@@ -15,7 +15,11 @@ const sh = c => execSync('adb ' + c).toString(), dorme = ms => new Promise(r => 
   const m = await misure(); console.log('home', JSON.stringify(m)); A(Math.abs(m.finestra[1] - m.schermo[1]) <= 1, 'non e\' a schermo intero');
   const tocca = s => p.evaluate(s => { const e = document.querySelector(s); if (!e) throw Error('manca ' + s); e.click(); }, s);
   await p.evaluate(() => { const i = document.querySelector('#name'); i.value = 'Luca'; i.dispatchEvent(new Event('input', { bubbles: true })); });
-  await tocca('[data-a=solo]'); await dorme(12000); foto('3-tavolo'); A.equal(await p.locator('.hc').count(), 13); console.log('contro il computer: 13 carte in mano');
+  await tocca('[data-a=solo]'); await dorme(7000); foto('3-tavolo');
+  const quadri = () => p.evaluate(() => new Promise(r => { let n = 0; const t = performance.now(), f = () => performance.now() - t < 2000 ? (n++, requestAnimationFrame(f)) : r(n); f(); }));
+  console.log('computer: quadri in 2 secondi', await quadri()); foto('3b');
+  sh('shell service call SurfaceFlinger 1008 i32 1'); await dorme(1500); foto('3c-senza-hwc'); // la composizione dell'emulatore a volte resta indietro
+ A.equal(await p.locator('.hc').count(), 13); console.log('contro il computer: 13 carte in mano');
   await tocca('[data-a=menu]'); await dorme(700); A(await p.locator('#sheet').isVisible()); sh('shell input keyevent 4'); await dorme(900); A(!await p.locator('#sheet').isVisible(), 'Indietro non chiude la finestra'); console.log('Indietro chiude la finestra');
   sh('shell settings put system accelerometer_rotation 0'); sh('shell settings put system user_rotation 1'); await dorme(5000); foto('4-orizzontale'); console.log('orizzontale', JSON.stringify(await misure())); A(await p.locator('.lati').count());
   sh('shell settings put system user_rotation 0'); await dorme(2500);
