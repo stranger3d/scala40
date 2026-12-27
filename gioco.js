@@ -215,12 +215,14 @@
   function mazzo(nota = '') {
     visti.forEach(URL.revokeObjectURL); visti = [];
     show(bozza ? `<h2>Ecco il tuo mazzo</h2><p>Nel tuo mazzo ci sono ${conta(bozza)}.${bozza.slice(0, 54).every(Boolean) ? '' : ' Le carte più chiare restano quelle di base.'}</p><div class="foglio">${bozza.map((b, k) => { if (b) visti.push(b = URL.createObjectURL(b)); return b ? `<i class="card" style="background-image:url('${b}')"></i>` : k > 53 ? `<i class="card no" style='background-image:${Carte.backs[0][k - 54]}'></i>` : `<svg class="card no" viewBox="0 0 250 350" style="background:#fff;font-family:Josefin Slab">${Carte.prova(k, 0)}</svg>`; }).join('')}</div><button class="main" data-a="usa">Usa questo mazzo</button><button data-a="scegli">Scegli un altro file</button><button data-a="settings">Annulla</button>`
-      : `<h2>Carica un mazzo tuo</h2><p>Disegna sul file base con Illustrator o Photoshop, esporta tutto il foglio in PNG o SVG e sceglilo qui.</p><p class="small">Le carte che lasci vuote restano quelle di base. Se scegli l'immagine di una carta sola, diventa il dorso. Il mazzo resta su questo telefono: gli altri vedono il loro.</p>${nota ? `<p class="err" role="alert">${nota}</p>` : ''}<button class="main" data-a="scegli">Scegli il file</button><a class="btn" href="${BASE}" target="_blank" rel="noopener">Scarica i file base</a><button data-a="settings">Annulla</button>`, 'mazzo');
+      : `<h2>Carica un mazzo tuo</h2><p>Disegna sul file base con Illustrator o Photoshop, esporta tutto il foglio in PNG o SVG e sceglilo qui.</p><p class="small">Le carte che lasci vuote restano quelle di base. Se scegli l'immagine di una carta sola, diventa il dorso. Il mazzo resta su questo telefono: gli altri vedono il loro.</p>${nota ? `<p class="err" role="alert">${nota}</p>` : ''}<button class="main" data-a="scegli">Scegli il file</button>${window.Capacitor ? '' : '<a class="btn" href="crea/">Fotografa le tue carte</a>'}<a class="btn" href="${BASE}" target="_blank" rel="noopener">Scarica i file base</a><button data-a="settings">Annulla</button>`, 'mazzo');
   }
   const ERRORI = { apri: 'Questo file non si apre. Esportalo in PNG, SVG, JPG o WebP.', misure: 'Le misure non corrispondono al file base. Esporta il foglio intero, senza tagliarlo.', vuoto: 'Nel file non ho trovato nessuna carta.' };
+  async function leggi(f) { show('<h2>Leggo le carte…</h2><p>Ci vuole qualche secondo.</p>', 'mazzo'); await new Promise(r => setTimeout(r, 60)); let nota = ''; try { bozza = await Mio.leggi(f); } catch (e) { bozza = null; nota = ERRORI[e] || ERRORI.apri; } if ($('#sheet').dataset.k === 'mazzo') mazzo(nota); }
+  window.importaMazzo = leggi; // il mazzo che arriva dall'app "Crea mazzo"
   function scegli() {
     const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/png,image/svg+xml,image/jpeg,image/webp'; i.hidden = true; $('#sheet').append(i);
-    i.onchange = async () => { const f = i.files[0]; if (!f) return; show('<h2>Leggo le carte…</h2><p>Ci vuole qualche secondo.</p>', 'mazzo'); await new Promise(r => setTimeout(r, 60)); let nota = ''; try { bozza = await Mio.leggi(f); } catch (e) { bozza = null; nota = ERRORI[e] || ERRORI.apri; } if ($('#sheet').dataset.k === 'mazzo') mazzo(nota); };
+    i.onchange = () => i.files[0] && leggi(i.files[0]);
     i.click();
   }
   function settings() {
