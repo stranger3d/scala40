@@ -1,7 +1,16 @@
-const { chromium } = require('playwright-core'), A = require('assert'), { execSync } = require('child_process');
+const A = require('assert'), { execSync } = require('child_process');
 const sh = c => execSync('adb ' + c).toString(), dorme = ms => new Promise(r => setTimeout(r, ms)), foto = n => sh(`exec-out screencap -p > foto/${n}.png`);
 (async () => {
-  const b = await chromium.connectOverCDP('http://localhost:9333'), p = b.contexts()[0].pages()[0], errori = []; p.on('pageerror', e => errori.push(e.message));
+  // la WebView parla il protocollo di Chrome ma non accetta Playwright: bastano due comandi
+  const t = (await (await fetch('http://localhost:9333/json')).json()).find(x => x.type === 'page'), ws = new WebSocket(t.webSocketDebuggerUrl), errori = [], attese = {}; let n = 0;
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(Error('WebView non raggiungibile')); });
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) attese[m.id](m); else if (m.method === 'Runtime.exceptionThrown') errori.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); };
+  const manda = (method, params = {}) => new Promise(r => { attese[++n] = r; ws.send(JSON.stringify({ id: n, method, params })); });
+  await manda('Runtime.enable');
+  const p = {
+    evaluate: async (f, a) => { const { result: r } = await manda('Runtime.evaluate', { expression: `(${f})(${JSON.stringify(a)})`, awaitPromise: true, returnByValue: true, userGesture: true }); if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; },
+    locator: s => ({ count: () => p.evaluate(s => document.querySelectorAll(s).length, s), isVisible: () => p.evaluate(s => !!document.querySelector(s)?.checkVisibility(), s) }),
+  };
   const misure = () => p.evaluate(() => ({ finestra: [innerWidth, innerHeight], schermo: [screen.width, screen.height], margini: ['st', 'sr', 'sb', 'sl'].map(k => getComputedStyle(document.documentElement).getPropertyValue('--' + k)).join(' '), vibra: !!navigator.vibrate, rete: !!window.mqtt, motore: navigator.userAgent.match(/Chrome\/\d+/)[0] }));
   const m = await misure(); console.log('home', JSON.stringify(m)); A(Math.abs(m.finestra[1] - m.schermo[1]) <= 1, 'non e\' a schermo intero');
   const tocca = s => p.evaluate(s => { const e = document.querySelector(s); if (!e) throw Error('manca ' + s); e.click(); }, s);
@@ -15,7 +24,7 @@ const sh = c => execSync('adb ' + c).toString(), dorme = ms => new Promise(r => 
   await p.evaluate(() => { location.hash = 'PROVA' + Math.random().toString(36).slice(2, 7).toUpperCase(); }); await dorme(9000); foto('5-stanza');
   const nota = await p.evaluate(() => document.querySelector('.home').innerText); console.log('stanza collegata', !/Mi collego|collegamento/i.test(nota)); A(!/Mi collego/i.test(nota), nota);
   sh('shell pm grant io.github.stranger3d.scala40 android.permission.POST_NOTIFICATIONS'); await dorme(500); sh('shell input keyevent 4'); await dorme(1200); sh('shell input keyevent 3'); await dorme(1500);
-  await p.evaluate(() => { document.title = 'Tocca a te! prova'; }); await dorme(2000); const n = sh('shell dumpsys notification --noredact'); A(/Tocca a te!/.test(n), 'manca la notifica'); console.log('notifica del turno arrivata');
+  await p.evaluate(() => { document.title = 'Tocca a te! prova'; }); await dorme(2000); const avvisi = sh('shell dumpsys notification --noredact'); A(/Tocca a te!/.test(avvisi), 'manca la notifica'); console.log('notifica del turno arrivata');
   sh('shell cmd statusbar expand-notifications'); await dorme(1500); foto('6-notifica'); sh('shell cmd statusbar collapse');
   sh('shell am start -n io.github.stranger3d.scala40/.MainActivity'); await dorme(1500); await p.evaluate(() => document.querySelector('[data-a=invite]').click()); await dorme(2500); foto('7-invito'); sh('shell input keyevent 4');
   A.deepEqual(errori, []); console.log('nessun errore nella pagina'); process.exit(0);
