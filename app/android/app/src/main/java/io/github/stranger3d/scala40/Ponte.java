@@ -6,14 +6,16 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.util.Log;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-/** Quello che la pagina non puo' fare da sola: condividere, avvisare del turno, dire che e' pronta. */
+/** Quello che la pagina non puo' fare da sola: condividere, avvisare del turno, dire che e' pronta, aggiornarsi. */
 @CapacitorPlugin(name = "Ponte")
 public class Ponte extends Plugin {
 
@@ -27,8 +29,41 @@ public class Ponte extends Plugin {
     @PluginMethod
     public void pronta(PluginCall c) {
         app().pronta = true;
+        app().agg.partita();
         app().runOnUiThread(app()::mandaBordi);
         c.resolve();
+    }
+
+    @PluginMethod
+    public void aggiorna(PluginCall c) {
+        new Thread(() -> {
+            String stato;
+            try {
+                stato = app().agg.cerca();
+            } catch (Exception e) { // senza rete si gioca con quello che c'e'
+                stato = "no";
+                Log.i("Aggiornamento", "" + e);
+            }
+            Log.i("Aggiornamento", stato);
+            c.resolve(new JSObject().put("stato", stato));
+        }).start();
+    }
+
+    @PluginMethod
+    public void applica(PluginCall c) {
+        c.resolve();
+        app().runOnUiThread(app()::ricarica);
+    }
+
+    /** La pagina scaricata non si disegna: si torna a quella dentro l'APK. */
+    @PluginMethod
+    public void guasta(PluginCall c) {
+        c.resolve();
+        app().runOnUiThread(() -> {
+            if (app().gioco == null) return;
+            app().agg.scarta();
+            app().ricarica();
+        });
     }
 
     @PluginMethod

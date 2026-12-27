@@ -22,8 +22,14 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures { buildConfig = true }
     buildTypes {
+        debug {
+            // la prova sul telefono simulato si aggiorna da un server suo
+            buildConfigField 'String', 'AGGIORNAMENTI', '"http://10.0.2.2:8099/"'
+        }
         release {
+            buildConfigField 'String', 'AGGIORNAMENTI', '"https://stranger3d.github.io/scala40/aggiorna/"'
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

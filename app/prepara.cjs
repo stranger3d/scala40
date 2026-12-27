@@ -10,4 +10,7 @@ const prima = '<script src="mqtt.min.js"></script>';
 if (css.includes('display-mode') || !css.includes('@media all{') || !html.includes(prima)) throw Error('Il gioco web e\' cambiato: aggiornare prepara.cjs');
 html = html.replace(prima, '<script src="app.js"></script>\n' + prima);
 fs.writeFileSync(path.join(a, 'stile.css'), css); fs.writeFileSync(path.join(a, 'index.html'), html);
-console.log('www pronta');
+// che versione e': l'app la confronta con quella del sito. "fonti" serve alla prova che il pacchetto sia rifatto a ogni modifica
+const v = +html.match(/gioco\.js\?v=(\d+)/)[1], impronta = require('../test/impronta.cjs');
+fs.writeFileSync(path.join(a, 'versione.json'), JSON.stringify({ v, ponte: 1, fonti: impronta(da) }));
+console.log('www pronta, versione', v);

@@ -17,11 +17,15 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.ServerPath;
+import java.io.File;
 
 public class MainActivity extends BridgeActivity {
 
     volatile boolean pronta; // la pagina e' disegnata: l'apertura puo' andarsene
     volatile boolean davanti;
+    Aggiornamento agg;
+    File gioco; // la versione scaricata in uso, null = quella dentro l'APK
     private Insets bordi = Insets.NONE;
 
     @Override
@@ -30,6 +34,10 @@ public class MainActivity extends BridgeActivity {
         long inizio = SystemClock.uptimeMillis();
         apertura.setKeepOnScreenCondition(() -> !pronta && SystemClock.uptimeMillis() - inizio < 3000);
         registerPlugin(Ponte.class);
+        agg = new Aggiornamento(this);
+        gioco = agg.attivo();
+        agg.inUso(gioco);
+        if (gioco != null) bridgeBuilder.setServerPath(new ServerPath(ServerPath.PathType.BASE_PATH, gioco.getPath()));
         super.onCreate(stato);
         EdgeToEdge.enable(this);
 
@@ -59,6 +67,14 @@ public class MainActivity extends BridgeActivity {
             }
         });
         intero();
+    }
+
+    /** Riapre la pagina con la versione piu' nuova che parte. */
+    void ricarica() {
+        gioco = agg.attivo();
+        agg.inUso(gioco);
+        if (gioco != null) getBridge().setServerBasePath(gioco.getPath());
+        else getBridge().setServerAssetPath("public");
     }
 
     void mandaBordi() {
