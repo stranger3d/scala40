@@ -3,7 +3,7 @@
    sul server (retain), cosi' chi entra dopo o ricarica lo ritrova. */
 function Rete(room, on) {
   const URLS = window.SCALA_BROKERS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
-  let key, base, chiusa = false, links = [], ready = false, G = null, P = {}, C = {}, S = {}, hid = 0, heard = [];
+  let key, base, chiusa = false, links = [], ready = false, G = null, P = {}, C = {}, S = {}, X = null, hid = 0, heard = [];
   const newer = (a, b) => !b || (a.gid !== b.gid ? a.gid > b.gid : a.rev !== b.rev ? a.rev > b.rev : JSON.stringify(a) > JSON.stringify(b));
   const hash = async t => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
   async function seal(o) {
@@ -21,21 +21,23 @@ function Rete(room, on) {
   const cleanChat = d => ({ id: d.id, t: d.t, name: String(d.name).slice(0, 14), msgs: d.msgs.filter(m => m && Number.isFinite(m.t) && typeof m.x === 'string').slice(-30).map(m => ({ t: m.t, x: m.x.slice(0, 200) })) });
   // Classifica: ogni giocatore tiene memorizzate le partite che conosce, gli altri le uniscono alle proprie
   const goodStoria = d => d && /^[a-z0-9]{1,20}$/.test(d.id) && Number.isFinite(d.t) && Array.isArray(d.L);
+  const fuori = id => X?.fuori.find(f => f.id === id); // tolto da chi organizza (la firma e' gia' stata controllata)
   const live = () => ready && links.some(l => l.ok);
   function open() {
     links.forEach(l => { l.dead = true; l.c.end(true); }); ready = false;
     links = URLS.map(url => {
       const l = { ok: false, g: null, p: {} };
       l.c = mqtt.connect(url, { clientId: 'dc' + Math.random().toString(36).slice(2, 14), clean: true, keepalive: 30, reconnectPeriod: 4000, connectTimeout: 10000 });
-      l.c.on('connect', () => l.c.subscribe([base + 'g', base + 'p/+', base + 'c/+', base + 'r/+', base + 's/+'], { qos: 1 }, e => {
+      l.c.on('connect', () => l.c.subscribe([base + 'g', base + 'p/+', base + 'c/+', base + 'r/+', base + 's/+', base + 'x'], { qos: 1 }, e => {
         if (e || l.dead) return;
-        l.ok = true; l.g = null; l.p = {}; l.m = {}; l.s = {};
+        l.ok = true; l.g = null; l.p = {}; l.m = {}; l.s = {}; l.x = 0;
         setTimeout(() => { // stato memorizzato arrivato: aggiorna questo server se e' rimasto indietro
           if (l.dead || !l.ok) return;
           if (G && (!l.g || newer(G, l.g))) send('g', G, l);
           Object.values(P).forEach(p => { if (!(l.p[p.id] >= p.t)) send('p/' + p.id, p, l); });
           Object.values(C).forEach(c => { if (!(l.m[c.id] >= c.t)) send('c/' + c.id, c, l); });
           Object.values(S).forEach(s => { if (!(l.s[s.id] >= s.t)) send('s/' + s.id, s, l); });
+          if (X && !(l.x >= X.t)) send('x', X, l);
           ready = true; on.status();
         }, 1500);
       }));
@@ -45,11 +47,12 @@ function Rete(room, on) {
         let d; try { d = await unseal(m.toString()); } catch (e) { return; }
         if (l.dead || !d) return; t = t.slice(base.length);
         if (t === 'g') { if (!Motore.valid(d)) return; if (!l.g || newer(d, l.g)) l.g = d; if (newer(d, G)) { G = d; on.game(G); } }
+        else if (t === 'x') { if (!(await Capo.vera(room, d))) return; l.x = Math.max(l.x || 0, d.t); if (d.t > (X?.t || 0)) { X = d; on.fuori?.(); } }
         else if (t === 'p/' + d.id && /^[a-z0-9]{1,20}$/.test(d.id) && Number.isFinite(d.t) && Number.isFinite(d.joined)) {
           l.p[d.id] = Math.max(l.p[d.id] || 0, d.t);
           if (d.t > (P[d.id]?.t || 0)) { P[d.id] = { id: d.id, t: d.t, joined: d.joined, gone: !!d.gone, name: String(d.name).slice(0, 14) }; on.players(); }
         } else if (t === 'r/' + d.id && Number.isInteger(d.x) && Number.isFinite(d.t)) { // reazione: passa e non resta memorizzata
-          const k = d.id + d.t; if (heard.includes(k)) return; heard = [...heard.slice(-40), k]; on.react(d.id, d.x);
+          const k = d.id + d.t; if (heard.includes(k)) return; heard = [...heard.slice(-40), k]; if (!fuori(d.id)) on.react(d.id, d.x);
         } else if (t === 'c/' + d.id && goodChat(d)) {
           l.m[d.id] = Math.max(l.m[d.id] || 0, d.t);
           if (d.t > (C[d.id]?.t || 0)) { C[d.id] = cleanChat(d); on.chat(); }
@@ -69,12 +72,14 @@ function Rete(room, on) {
     document.addEventListener('visibilitychange', () => { if (chiusa) return; if (document.hidden) hid = Date.now(); else if (hid && Date.now() - hid > 15000) open(); });
   })();
   return {
-    live, players: () => Object.values(P).filter(p => !p.gone).sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1)),
+    live, players: () => Object.values(P).filter(p => !p.gone && !fuori(p.id)).sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1)),
     setPlayer(p) { p = { ...p, t: Math.max(Date.now(), (P[p.id]?.t || 0) + 1) }; P[p.id] = p; send('p/' + p.id, p); on.players(); },
-    chat: () => Object.values(C).flatMap(c => c.msgs.map(m => ({ ...m, id: c.id, name: c.name }))).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1)),
+    chat: () => Object.values(C).flatMap(c => c.msgs.filter(m => !(m.t > fuori(c.id)?.t)).map(m => ({ ...m, id: c.id, name: c.name }))).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1)),
     say(id, name, x) { const old = C[id], t = Math.max(Date.now(), (old?.t || 0) + 1); C[id] = cleanChat({ id, name, t, msgs: [...(old?.msgs || []), { t, x }] }); send('c/' + id, C[id]); on.chat(); },
     chatData: () => C, seedChat(c) { for (const d of Object.values(c || {})) if (goodChat(d)) C[d.id] = cleanChat(d); },
     react(id, x) { const t = Date.now(); heard.push(id + t); seal({ id, x, t }).then(m => links.forEach(l => { if (l.ok) l.c.publish(base + 'r/' + id, m, { qos: 0 }); })); on.react(id, x); },
+    fuori, espulsi: () => X?.fuori || [], fuoriData: () => X, async seedFuori(d) { if (await Capo.vera(room, d) && d.t > (X?.t || 0)) { X = d; on.fuori?.(); } },
+    async setFuori(L) { X = await Capo.firma(room, L, Math.max(Date.now(), (X?.t || 0) + 1)); send('x', X); on.fuori?.(); },
     storia(id, L) { S[id] = { id, t: Math.max(Date.now(), (S[id]?.t || 0) + 1), L }; send('s/' + id, S[id]); },
     chiudi() { chiusa = true; links.forEach(l => { l.dead = true; l.c.end(true); }); links = []; },
     setGame(g) { G = g; send('g', g); }, seed(g) { if (g && newer(g, G)) G = g; }
