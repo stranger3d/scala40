@@ -4,16 +4,26 @@ import android.annotation.SuppressLint;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
+import android.util.Base64;
 import android.util.Log;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 
 /** Quello che la pagina non puo' fare da sola: condividere, avvisare del turno, dire che e' pronta, aggiornarsi. */
 @CapacitorPlugin(name = "Ponte")
@@ -32,6 +42,53 @@ public class Ponte extends Plugin {
         app().agg.partita();
         app().runOnUiThread(app()::mandaBordi);
         c.resolve();
+    }
+
+    /** Da "Crea mazzo": consegna il foglio con le carte al gioco. */
+    @PluginMethod
+    public void manda(PluginCall c) {
+        try {
+            File f = new File(getContext().getCacheDir(), "mazzo.webp");
+            try (FileOutputStream o = new FileOutputStream(f)) {
+                o.write(Base64.decode(c.getString("dati", ""), Base64.DEFAULT));
+            }
+            Uri u = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+            Intent i = new Intent(Intent.ACTION_SEND).setType("image/webp").putExtra(Intent.EXTRA_STREAM, u)
+                .setClassName("io.github.stranger3d.scala40", MainActivity.class.getName())
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            i.setClipData(ClipData.newRawUri(null, u));
+            app().startActivity(i);
+            c.resolve(new JSObject().put("stato", "mandato"));
+        } catch (ActivityNotFoundException e) {
+            c.resolve(new JSObject().put("stato", "manca"));
+        } catch (Exception e) {
+            c.reject("" + e);
+        }
+    }
+
+    /** Nel gioco: l'immagine arrivata da un'altra app, una volta sola. */
+    @PluginMethod
+    public void ricevuto(PluginCall c) {
+        Uri u = app().arrivo;
+        app().arrivo = null;
+        if (u == null) {
+            c.resolve();
+            return;
+        }
+        new Thread(() -> {
+            try (InputStream i = getContext().getContentResolver().openInputStream(u)) {
+                ByteArrayOutputStream o = new ByteArrayOutputStream();
+                byte[] b = new byte[65536];
+                for (int n; (n = i.read(b)) > 0;) {
+                    o.write(b, 0, n);
+                    if (o.size() > 40 << 20) throw new IOException("troppo grande");
+                }
+                String tipo = getContext().getContentResolver().getType(u);
+                c.resolve(new JSObject().put("tipo", tipo == null ? "image/*" : tipo).put("dati", Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP)));
+            } catch (Exception e) {
+                c.reject("" + e);
+            }
+        }).start();
     }
 
     @PluginMethod

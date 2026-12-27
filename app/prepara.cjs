@@ -14,3 +14,11 @@ fs.writeFileSync(path.join(a, 'stile.css'), css); fs.writeFileSync(path.join(a, 
 const v = +html.match(/gioco\.js\?v=(\d+)/)[1], impronta = require('../test/impronta.cjs');
 fs.writeFileSync(path.join(a, 'versione.json'), JSON.stringify({ v, ponte: 1, fonti: impronta(da) }));
 console.log('www pronta, versione', v);
+
+// "Crea mazzo": la pagina crea/ del sito, nella cartella che l'app omonima mette al posto del gioco
+const m = path.join(__dirname, 'android/app/src/mazzo/assets/public'), daM = path.join(da, 'crea'); fs.rmSync(m, { recursive: true, force: true }); fs.mkdirSync(path.join(m, 'font'), { recursive: true });
+for (const f of ['crea.css', 'crea.js', 'trova.js']) fs.copyFileSync(path.join(daM, f), path.join(m, f));
+for (const f of ['sora-latin-800-normal.woff2', 'figtree-latin-500-normal.woff2', 'figtree-latin-700-normal.woff2']) fs.copyFileSync(path.join(da, 'font', f), path.join(m, 'font', f));
+fs.copyFileSync(path.join(__dirname, 'app.js'), path.join(m, 'app.js')); const h2 = fs.readFileSync(path.join(daM, 'index.html'), 'utf8'), primaM = '<script src="trova.js'; if (!h2.includes(primaM)) throw Error('crea/ e\' cambiata: aggiornare prepara.cjs');
+fs.writeFileSync(path.join(m, 'index.html'), h2.replace(/<link rel="icon"[^>]*>/, '').replace(primaM, '<script src="app.js"></script>\n' + primaM)); const vm = +h2.match(/crea\.js\?v=(\d+)/)[1];
+fs.writeFileSync(path.join(m, 'versione.json'), JSON.stringify({ v: vm, ponte: 1, fonti: impronta(da, impronta.CREA) })); console.log('Crea mazzo pronta, versione', vm);

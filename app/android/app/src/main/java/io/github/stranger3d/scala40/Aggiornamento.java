@@ -105,7 +105,7 @@ class Aggiornamento {
     }
 
     private static byte[] prendi(String nome, int max) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(BuildConfig.AGGIORNAMENTI + nome).openConnection();
+        HttpURLConnection c = (HttpURLConnection) new URL(BuildConfig.SITO + BuildConfig.PERCORSO + nome).openConnection();
         c.setConnectTimeout(8000);
         c.setReadTimeout(15000);
         c.setUseCaches(false);

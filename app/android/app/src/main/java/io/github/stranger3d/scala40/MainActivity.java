@@ -2,6 +2,8 @@ package io.github.stranger3d.scala40;
 
 import android.Manifest;
 import android.app.NotificationManager;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -10,6 +12,7 @@ import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.ActivityCompat;
+import androidx.core.content.IntentCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.ViewCompat;
@@ -24,6 +27,7 @@ public class MainActivity extends BridgeActivity {
 
     volatile boolean pronta; // la pagina e' disegnata: l'apertura puo' andarsene
     volatile boolean davanti;
+    Uri arrivo; // il mazzo mandato da "Crea mazzo", finche' la pagina non lo prende
     Aggiornamento agg;
     File gioco; // la versione scaricata in uso, null = quella dentro l'APK
     private Insets bordi = Insets.NONE;
@@ -39,6 +43,7 @@ public class MainActivity extends BridgeActivity {
         agg.inUso(gioco);
         if (gioco != null) bridgeBuilder.setServerPath(new ServerPath(ServerPath.PathType.BASE_PATH, gioco.getPath()));
         super.onCreate(stato);
+        if (stato == null) guarda(getIntent());
         EdgeToEdge.enable(this);
 
         // il tavolo arriva fino ai bordi, anche accanto alla fotocamera
@@ -67,6 +72,18 @@ public class MainActivity extends BridgeActivity {
             }
         });
         intero();
+    }
+
+    private void guarda(Intent i) {
+        if (i == null || !Intent.ACTION_SEND.equals(i.getAction()) || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        arrivo = IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri.class);
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        guarda(i);
+        if (arrivo != null) getBridge().getWebView().evaluateJavascript("window.arrivato && window.arrivato()", null);
     }
 
     /** Riapre la pagina con la versione piu' nuova che parte. */

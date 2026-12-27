@@ -11,7 +11,6 @@ android {
     namespace = "io.github.stranger3d.scala40"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "io.github.stranger3d.scala40"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode((System.getenv("NUMERO") ?: "1").toInteger())
         versionName "0.1." + (System.getenv("NUMERO") ?: "0")
@@ -23,13 +22,25 @@ android {
         }
     }
     buildFeatures { buildConfig = true }
+    // due app dallo stesso guscio: il gioco e "Crea mazzo"
+    flavorDimensions = ["app"]
+    productFlavors {
+        gioco {
+            applicationId "io.github.stranger3d.scala40"
+            buildConfigField 'String', 'PERCORSO', '"aggiorna/"'
+        }
+        mazzo {
+            applicationId "io.github.stranger3d.creamazzo"
+            buildConfigField 'String', 'PERCORSO', '"crea/aggiorna/"'
+        }
+    }
     buildTypes {
         debug {
             // la prova sul telefono simulato si aggiorna da un server suo
-            buildConfigField 'String', 'AGGIORNAMENTI', '"http://10.0.2.2:8099/"'
+            buildConfigField 'String', 'SITO', '"http://10.0.2.2:8099/"'
         }
         release {
-            buildConfigField 'String', 'AGGIORNAMENTI', '"https://stranger3d.github.io/scala40/aggiorna/"'
+            buildConfigField 'String', 'SITO', '"https://stranger3d.github.io/scala40/"'
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
