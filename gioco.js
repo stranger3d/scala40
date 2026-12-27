@@ -10,9 +10,9 @@
   const chi = room => store('id-' + room) || io.id, me = { id: ROOM ? chi(ROOM) : io.id, name: io.name }; // in una stanza posso aver ripreso il posto che avevo su un altro telefono
   const pref = store('pref') || { n: 2, limit: 101 }; pref.modo ??= 0;
   if (!pref.v) { pref.v = 3; pref.sort = 'comb'; } // dalla versione 3 la mano parte ordinata per combinazioni
-  for (const [k, v] of Object.entries({ veste: 0, felt: 0, back: 0, felt1: 0, back1: 1, felt2: 0, back2: 4, back3: 0, back4: 0, back5: 0, back6: 0, suono: 1, vibra: 1 })) if (!Number.isInteger(pref[k])) pref[k] = v;
+  for (const [k, v] of Object.entries({ veste: 0, felt: 0, back: 0, felt1: 0, back1: 1, felt2: 0, back2: 4, back3: 0, back4: 0, back5: 0, back6: 0, back7: 0, back8: 0, back9: 0, prot: 1, suono: 1, vibra: 1 })) if (!Number.isInteger(pref[k])) pref[k] = v;
   if (pref.veste < 0 || pref.veste > 2) pref.veste = 0;
-  if (![0, 1, 2, 3, 4, 5, 6].includes(pref.mazzo)) pref.mazzo = pref.veste;
+  if (![0, 1, 2, 3, 4, 5, 6, 7, 8, 9].includes(pref.mazzo)) pref.mazzo = pref.veste;
   const own = k => k + (pref[k === 'back' ? 'mazzo' : 'veste'] || ''); // ogni veste ricorda il suo tavolo, ogni mazzo il suo retro
   // colori del tavolo per veste: panno, scuro, testo tenue, centro del panno
   const FELT = [
@@ -35,6 +35,20 @@
     if (!pref.suono || !audio || audio.state !== 'running') return;
     [[660, 0], [880, .14]].forEach(([f, d]) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + d; o.frequency.value = f; o.type = 'triangle'; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .3); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .32); });
   }
+  function prot(lungo = false) { // pernacchia fatta al momento: un ronzio che scende e tremola, ogni volta diverso
+    if (!pref.prot || !audio || audio.state !== 'running') return;
+    const t = audio.currentTime, d = (lungo ? .8 : .2) + Math.random() * .35, a = 95 + Math.random() * 70, o = audio.createOscillator(), z = audio.createOscillator(), zg = audio.createGain(), f = audio.createBiquadFilter(), g = audio.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(a, t); o.frequency.linearRampToValueAtTime(a * 1.25, t + d * .25); o.frequency.exponentialRampToValueAtTime(a * .55, t + d); z.type = 'square'; z.frequency.setValueAtTime(30 + Math.random() * 14, t); z.frequency.linearRampToValueAtTime(16, t + d); zg.gain.value = a * .3; z.connect(zg).connect(o.frequency);
+    f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(380, t + d); f.Q.value = 5; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3, t + .02); g.gain.setValueAtTime(.3, t + d * .7); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(f).connect(g).connect(audio.destination); o.start(t); z.start(t); o.stop(t + d); z.stop(t + d);
+  }
+  function sbuffo(lungo) { // mazzi scherzosi: quando la carta e' arrivata sugli scarti esce la nuvoletta
+    clearTimeout(sbuffo.t); if (pref.mazzo < 7) return;
+    sbuffo.t = setTimeout(() => {
+      const r = $('.game .disc')?.getBoundingClientRect(); if (!r || document.hidden) return; prot(lungo); if (calm()) return;
+      $('#volo').insertAdjacentHTML('beforeend', Sederi.nuvola(pref.mazzo - 7)); const e = $('#volo').lastElementChild, w = r.width * (lungo ? 1.1 : .75); Object.assign(e.style, { width: w + 'px', left: r.x + r.width / 2 - w / 2 + 'px', top: r.y + r.height / 2 - w * .27 + 'px' });
+      e.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: `translateY(${-r.height * .3}px) scale(1.06)`, opacity: 1, offset: .32 }, { transform: `translate(8px,${-r.height * .42}px)`, opacity: 1, offset: .58 }, { transform: `translate(20px,${-r.height * .7}px) scale(1.2)`, opacity: 0 }], { duration: 1000, easing: 'ease-out' }).onfinish = () => e.remove();
+    }, 480);
+  }
   let byHand = false; // carte spostate a mano: non riordinare da solo
   let G = null, net = null, sel = [], staged = [], order = [], fresh = null, sheet = '', drag = null, late = false, timer, seen = '', ask = null, page = 'home';
   $('#defs').innerHTML = Carte.defs(pref.mazzo);
@@ -53,7 +67,7 @@
   const red = c => !M.isJ(c) && M.suit(c) < 2 ? 'r' : '';
   function mini(c, m, i, track) { // carta piccola; il jolly mostra anche che carta sostituisce
     const j = M.isJ(c), r = j ? (m.t === 'seq' ? m.lo + i : m.r) : M.rank(c), s = j ? (m.t === 'seq' ? m.s : -1) : M.suit(c);
-    return `<span class="mini ${red(c)} ${j ? 'j' : ''} ${track && G?.ev?.c === c ? 'new' : ''}" ${track ? `data-c="${c}"` : ''}>${j ? '<svg class="st" viewBox="0 0 100 100"><path d="M50 4L62 37 97 38 69 59 79 93 50 73 21 93 31 59 3 38 38 37Z"/></svg>' : M.RANKS[r]}${j ? `<small>${M.RANKS[r]}${s < 0 ? '' : ['♥', '♦', '♣', '♠'][s]}</small>` : `<svg><use href="#s${s}"/></svg>`}</span>`;
+    return `<span class="mini ${red(c)} q${s} ${j ? 'j' : ''} ${track && G?.ev?.c === c ? 'new' : ''}" ${track ? `data-c="${c}"` : ''}>${j ? '<svg class="st" viewBox="0 0 100 100"><path d="M50 4L62 37 97 38 69 59 79 93 50 73 21 93 31 59 3 38 38 37Z"/></svg>' : M.RANKS[r]}${j ? `<small>${M.RANKS[r]}${s < 0 ? '' : ['♥', '♦', '♣', '♠'][s]}</small>` : `<svg><use href="#s${s}"/></svg>`}</span>`;
   }
   const MANY = ['', 'assi', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove', 'dieci', 'fanti', 'donne', 're'];
   const title = m => m.t === 'seq' ? 'Scala di ' + M.SUITS[m.s] : (m.cards.length > 3 ? 'Poker di ' : 'Tris di ') + MANY[m.r];
@@ -128,6 +142,7 @@
       if (e.k === 'swap') toast(p.name + ' prende il jolly'); else if (e.k === 'take') toast(p.name + ' prende lo scarto');
     }
     if (old && seen !== k && p && old.gid === s.gid && old.round === s.round && (e.k === 'open' || e.k === 'meld')) flash(s.table.slice(old.table.length), p, e);
+    if (old && seen !== k && page === 'game' && (e?.k === 'discard' || e?.k === 'close' && s.closer)) sbuffo(e.k === 'close');
     if (seen !== k && page === 'game') fx = e?.k === 'deal' && (!old || old.gid !== s.gid || old.round !== s.round) ? { deal: true } : old ? { e, other: p && p.id !== me.id } : null;
     if (old && seen !== k && e?.k === 'close' && s.gain && p) party(p);
     const mineNow = () => s.phase === 'play' && s.players[s.turn].id === me.id && !s.players[s.turn].bot, before = old && old.gid === s.gid && old.round === s.round && old.phase === 'play' && old.players[old.turn].id === me.id;
@@ -207,7 +222,7 @@
     const L = Object.values(T).sort((a, b) => b.v - a.v || b.c - a.c || a.g - b.g), solo = all.filter(g => !g.net && g.win);
     show(`<h2>Classifica di famiglia</h2>${L.length ? `<table><thead><tr><th>Giocatore</th><th>Vinte</th><th>Mani chiuse</th><th>Giocate</th></tr></thead><tbody>${L.map(r => `<tr><td>${esc(r.n)}</td><td><b>${r.v}</b></td><td>${r.c}</td><td>${r.g}</td></tr>`).join('')}</tbody></table>` : '<p>Qui compariranno partite vinte e mani chiuse di chi gioca con te, dopo la prima mano con gli amici.</p>'}${solo.length ? `<p>Contro il computer: ${solo.filter(g => g.win === g.me).length} vinte su ${solo.length}.</p>` : ''}<p class="small">Conta le partite giocate da questo telefono. I giocatori si riconoscono dal nome, quindi usate sempre lo stesso.</p><button class="main" data-a="close">Chiudi</button>${all.length ? '<button data-a="zero">Azzera la classifica</button>' : ''}`, 'rank');
   }
-  const MAZZI = [['Attuale', 'Josefin Slab', '#fff'], ['Circolo elegante', 'Cormorant Garamond', '#f7f0de'], ['Moderno pulito', 'Manrope', '#fff'], ['Da circolo', 'Josefin Slab', '#fff'], ['Da casinò', 'Sora', '#fff'], ["D'epoca", 'Cormorant Garamond', '#f5ecd6']];
+  const MAZZI = [['Attuale', 'Josefin Slab', '#fff'], ['Circolo elegante', 'Cormorant Garamond', '#f7f0de'], ['Moderno pulito', 'Manrope', '#fff'], ['Da circolo', 'Josefin Slab', '#fff'], ['Da casinò', 'Sora', '#fff'], ["D'epoca", 'Cormorant Garamond', '#f5ecd6'], , ['Pesche', 'Fredoka', '#fffaf3'], ['Mutandoni', 'Luckiest Guy', '#fff'], ['Puzzette', 'Figtree', '#fff']]; // il 6 e' il mazzo caricato da chi gioca
   // mazzo disegnato da chi gioca
   const BASE = 'https://stranger3d.github.io/scala40/base/mazzo-base.zip';
   const conta = m => { const c = m.slice(0, 54).filter(Boolean).length, d = new Set(m.slice(54).filter(Boolean)).size; return [c && (c === 1 ? 'una carta' : c + ' carte'), d && (d === 1 ? 'un dorso' : d + ' dorsi')].filter(Boolean).join(' e '); };
@@ -228,7 +243,7 @@
   }
   function settings() {
     const seg = (k, list) => `<div class="seg">${list.map((t, v) => `<button data-set="${k}" data-v="${v}" aria-pressed="${pref[k in { felt: 1, back: 1 } ? own(k) : k] === v}">${t}</button>`).join('')}</div>`;
-    show(`<h2>Impostazioni</h2><h3>Veste</h3><div class="vesti">${['Attuale', 'Circolo elegante', 'Moderno pulito'].map((t, v) => `<button data-set="veste" data-v="${v}" aria-pressed="${pref.veste === v}"><span class="v${v}"><i>A<svg viewBox="0 0 100 100"><path d="${Carte.PIP[0]}"/></svg></i><i>K<svg viewBox="0 0 100 100"><path d="${Carte.PIP[3]}"/></svg></i></span>${t}</button>`).join('')}</div><h3>Tavolo</h3>${seg('felt', FELTS[pref.veste])}<h3>Mazzo di carte</h3><div class="vesti">${MAZZI.map(([t, f, c], v) => `<button data-set="mazzo" data-v="${v}" aria-pressed="${pref.mazzo === v}"><span class="mz"><i class="card" style='background:${Carte.backs[v][0]} 0/cover'></i>${[0, 51].map(k => `<svg class="card" viewBox="0 0 250 350" style="background:${c};font-family:${f}">${Carte.prova(k, v)}</svg>`).join('')}</span>${t}</button>`).join('')}</div>${mio()}<h3>Retro delle carte</h3><div class="backs ${pref.mazzo === 6 ? 'tre' : ''}">${(pref.mazzo === 6 ? ['Misto', 'Dorso 1', 'Dorso 2'] : ['Misto', 'Blu', 'Rosso', 'Verde', 'Nero']).map((t, v) => `<button data-set="back" data-v="${v}" aria-pressed="${pref[own('back')] === v}"><span>${(v ? [v - 1] : [0, 1]).map(i => `<i class="card back d${i}"></i>`).join('')}</span>${t}</button>`).join('')}</div><h3>Quando tocca a te</h3><div class="row"><div><p class="small">Suono</p>${seg('suono', ['No', 'Sì'])}</div><div><p class="small">Vibrazione</p>${seg('vibra', ['No', 'Sì'])}</div></div>${navigator.vibrate ? '' : '<p class="small">Questo telefono non permette la vibrazione dal browser: usa il suono.</p>'}<button class="main" data-a="close">Fatto</button>`, 'set');
+    show(`<h2>Impostazioni</h2><h3>Veste</h3><div class="vesti">${['Attuale', 'Circolo elegante', 'Moderno pulito'].map((t, v) => `<button data-set="veste" data-v="${v}" aria-pressed="${pref.veste === v}"><span class="v${v}"><i>A<svg viewBox="0 0 100 100"><path d="${Carte.PIP[0]}"/></svg></i><i>K<svg viewBox="0 0 100 100"><path d="${Carte.PIP[3]}"/></svg></i></span>${t}</button>`).join('')}</div><h3>Tavolo</h3>${seg('felt', FELTS[pref.veste])}<h3>Mazzo di carte</h3><div class="vesti">${MAZZI.map(([t, f, c], v) => `<button data-set="mazzo" data-v="${v}" aria-pressed="${pref.mazzo === v}"><span class="mz"><i class="card" style='background:${Carte.backs[v][0]} 0/cover'></i>${[0, 51].map(k => `<svg class="card" viewBox="0 0 250 350" style="background:${c};font-family:${f}">${Carte.prova(k, v)}</svg>`).join('')}</span>${t}</button>`).join('')}</div>${pref.mazzo > 6 ? `<div><p class="small">Rumorini quando si scarta</p>${seg('prot', ['No', 'Sì'])}</div>` : ''}${mio()}<h3>Retro delle carte</h3><div class="backs ${pref.mazzo === 6 ? 'tre' : ''}">${(pref.mazzo === 6 ? ['Misto', 'Dorso 1', 'Dorso 2'] : ['Misto', 'Blu', 'Rosso', 'Verde', 'Nero']).map((t, v) => `<button data-set="back" data-v="${v}" aria-pressed="${pref[own('back')] === v}"><span>${(v ? [v - 1] : [0, 1]).map(i => `<i class="card back d${i}"></i>`).join('')}</span>${t}</button>`).join('')}</div><h3>Quando tocca a te</h3><div class="row"><div><p class="small">Suono</p>${seg('suono', ['No', 'Sì'])}</div><div><p class="small">Vibrazione</p>${seg('vibra', ['No', 'Sì'])}</div></div>${navigator.vibrate ? '' : '<p class="small">Questo telefono non permette la vibrazione dal browser: usa il suono.</p>'}<button class="main" data-a="close">Fatto</button>`, 'set');
   }
   function party(p) { // festa per chi chiude la mano
     const f = $('#flash'), mineWin = p.id === me.id, over = G.phase === 'over' && G.winner === p.id;
@@ -492,6 +507,7 @@ ${NET ? '' : '<p class="note" style="text-align:center">Per giocare da più tele
       if (d.set === 'felt') dress();
       if (d.set === 'back' && $('.stock .back')) $('.stock .back').className = 'card back d' + deck(G.stock[G.stock.length - 1]);
       if (d.set === 'suono' && pref.suono || d.set === 'vibra' && pref.vibra) ring();
+      if (d.set === 'prot') prot();
     }
     else if (d.m && $('.game')?.contains(t)) { if (sel.length) doAttach(+d.m, sel); else if (myTurn() && G.drawn) toast('Scegli prima una carta dalla mano'); }
   });
