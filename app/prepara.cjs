@@ -1,7 +1,7 @@
 // Copia il gioco web in www/ e lo adatta all'app: node prepara.cjs
 const fs = require('fs'), path = require('path'), da = path.join(__dirname, '..'), a = path.join(__dirname, 'www');
 fs.rmSync(a, { recursive: true, force: true }); fs.mkdirSync(a);
-for (const f of ['gioco.js', 'motore.js', 'carte.js', 'mazzi.js', 'mio.js', 'rete.js', 'mqtt.min.js', 'mqtt.LICENSE.md']) fs.copyFileSync(path.join(da, f), path.join(a, f));
+for (const f of ['gioco.js', 'motore.js', 'carte.js', 'mazzi.js', 'sederi.js', 'mio.js', 'rete.js', 'mqtt.min.js', 'mqtt.LICENSE.md']) fs.copyFileSync(path.join(da, f), path.join(a, f));
 fs.cpSync(path.join(da, 'font'), path.join(a, 'font'), { recursive: true }); fs.copyFileSync(path.join(__dirname, 'app.js'), path.join(a, 'app.js'));
 // l'app e' sempre a schermo intero: valgono le regole che il sito usa quando e' installato
 const css = fs.readFileSync(path.join(da, 'stile.css'), 'utf8').replaceAll(/@media\(display-mode:\w+\),\(display-mode:\w+\)\{/g, '@media all{').replaceAll(/ and \(display-mode:\w+\)/g, '');
