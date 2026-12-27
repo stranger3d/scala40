@@ -1,3 +1,5 @@
+@font-face{font-family:Fredoka;font-weight:700;src:url(font/fredoka-latin-700-normal.woff2)}
+@font-face{font-family:Luckiest Guy;font-weight:400;src:url(font/luckiest-guy-latin-400-normal.woff2)}
 @font-face{font-family:Cormorant Garamond;font-weight:700;src:url(font/cormorant-garamond-latin-700-normal.woff2)}
 @font-face{font-family:Cormorant Garamond;font-weight:700;font-style:italic;src:url(font/cormorant-garamond-latin-700-italic.woff2)}
 @font-face{font-family:Lato;font-weight:500;src:url(font/lato-latin-400-normal.woff2)}
@@ -255,6 +257,10 @@ h1{font:800 min(11vw,46px)/1 Sora,system-ui,sans-serif;letter-spacing:-.06em;mar
 [data-mazzo="3"]{--cr:#b3202c;--ck:#16264f;--jolly:#d9a441}
 [data-mazzo="4"]{--cf:Sora,system-ui,sans-serif;--cr:#d8141f;--ck:#0c0d10;--jolly:#ffc83d}[data-mazzo="4"] .mini{font-size:calc(17px*var(--k));font-weight:800;letter-spacing:-.06em;padding-top:calc(5px*var(--k))}
 [data-mazzo="5"]{--cf:Cormorant Garamond,serif;--cbg:#f5ecd6;--cr:#a8402b;--ck:#23413f;--jolly:#c8963e;--onjolly:#2b211a}[data-mazzo="5"] .mini{font-size:calc(24px*var(--k));padding-top:calc(3px*var(--k))}[data-mazzo="5"] .mini svg{margin-top:0}[data-mazzo="5"] :is(.card,.mini){font-variant-numeric:lining-nums}
+[data-mazzo="7"]{--cf:Fredoka,system-ui,sans-serif;--cbg:#fffaf3;--cr:#e5384f;--ck:#5a2d82;--jolly:#ffc93c;--onjolly:#4a1f2e}
+[data-mazzo="8"]{--cf:Luckiest Guy,system-ui,sans-serif;--cr:#e8372c;--ck:#1d1a26;--jolly:#ffd83d;--onjolly:#1d1a26}[data-mazzo="8"] .mini{font-weight:400;padding-top:calc(6px*var(--k))}
+[data-mazzo="9"]{--cf:Figtree,system-ui,sans-serif;--cr:#e0344f;--ck:#4334b8;--jolly:#b7e36b;--onjolly:#211d33}[data-mazzo="9"] .mini{font-size:calc(20px*var(--k));padding-top:calc(5px*var(--k))}[data-mazzo="9"] .q1:not(.j){color:#d96a00}[data-mazzo="9"] .q2:not(.j){color:#0e7c55}
+.nuv{position:absolute;overflow:visible}
 /* scelta della veste e del mazzo */
 .vesti .mz{background:var(--felt);height:76px}.vesti .mz .card{--w:40px;transform:rotate(-7deg)}.vesti .mz .card+.card{margin-left:-17px;transform:translateY(-3px)}.vesti .mz .card+.card+.card{transform:rotate(7deg)}
 .vesti{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}

@@ -1,7 +1,7 @@
 /* Disegni originali delle carte, in SVG 250x350. */
 const Carte = (() => {
   // vesti: 0 classica, 1 circolo elegante (avorio e oro), 2 moderno pulito (un seme grande)
-  const INCHIOSTRI = [['#d3222b', '#17181c', '#1c3f7c', '#e9b03a'], ['#a02a2a', '#231d18', '#1f3a56', '#c9a55d'], ['#e0343a', '#14161a', '#7f5fe0', '#b79cff'], ['#b3202c', '#16264f', '#1f6b52', '#d9a441'], ['#d8141f', '#0c0d10', '#2d63c8', '#ffc83d'], ['#a8402b', '#23413f', '#7d9a83', '#c8963e']]; // 3, 4 e 5: i mazzi di mazzi.js
+  const INCHIOSTRI = [['#d3222b', '#17181c', '#1c3f7c', '#e9b03a'], ['#a02a2a', '#231d18', '#1f3a56', '#c9a55d'], ['#e0343a', '#14161a', '#7f5fe0', '#b79cff'], ['#b3202c', '#16264f', '#1f6b52', '#d9a441'], ['#d8141f', '#0c0d10', '#2d63c8', '#ffc83d'], ['#a8402b', '#23413f', '#7d9a83', '#c8963e'], , ['#e5384f', '#5a2d82', '#7ed0c0', '#ffc93c'], ['#e8372c', '#1d1a26', '#2b6be0', '#ffd83d'], ['#e0344f', '#4334b8', '#3fbf8a', '#ffd257']]; // da 3 a 5: i mazzi di mazzi.js; da 7 a 9: quelli di sederi.js
   let [RED, INK, BLUE, GOLD] = INCHIOSTRI[0]; const SKIN = '#f6dcc0';
   const color = s => s < 2 ? RED : INK;
   // semi in un quadrato 100x100
@@ -99,10 +99,10 @@ const Carte = (() => {
   const backs = [[['#1c3f7c', '#122a55'], ['#c5303a', '#a81e2a'], ['#2b7d5c', '#175a40'], ['#4a4a52', '#1d1d22']].map(c => url(back(...c))),
     [['#24405f', '#14283f'], ['#6d2029', '#4d141c'], ['#1f5a45', '#0f3a2c'], ['#3a332c', '#1d1814']].map(c => url(back(...c).replaceAll('#fff', '#d0ad66'))),
     [['#3566b8', '#29529a'], ['#c23b45', '#a52d37'], ['#2c8765', '#20704f'], ['#3b4250', '#2b313d']].map(c => url(backPlain(...c)))];
-  const paint = (k, v) => v === 6 ? mia(k) : v > 2 ? Mazzi.lista[v - 3].faccia(k) : v === 2 ? plain(k) : v ? face(k).replaceAll('#fff', '#f7f0de').replaceAll('#f0c02e', '#d2ae5e') : face(k);
+  const paint = (k, v) => v === 6 ? mia(k) : v > 6 ? Sederi.lista[v - 7].faccia(k) : v > 2 ? Mazzi.lista[v - 3].faccia(k) : v === 2 ? plain(k) : v ? face(k).replaceAll('#fff', '#f7f0de').replaceAll('#f0c02e', '#d2ae5e') : face(k);
   // mazzo caricato da chi gioca; "multiply" lascia passare la tinta delle combinazioni in mano
   const mia = (k, u = Mio.url[k]) => u ? `<image href="${u}" width="250" height="350" preserveAspectRatio="none" style="mix-blend-mode:multiply"/>` : face(k);
-  const defs = (v = 0) => ([RED, INK, BLUE, GOLD] = INCHIOSTRI[v] || INCHIOSTRI[0], 0) || Mazzi.defs + '<clipPath id="mezza"><path d="M60 28H190V175H60Z"/></clipPath><clipPath id="fig"><path d="M60 28H190V322H60Z"/></clipPath>' + Array.from({ length: 54 }, (_, k) => `<symbol id="k${k}" viewBox="0 0 250 350">${paint(k, v)}</symbol>`).join('') + PIP.map((d, s) => `<symbol id="s${s}" viewBox="0 0 100 100"><path d="${d}" fill="${color(s)}"/></symbol>`).join('');
+  const defs = (v = 0) => ([RED, INK, BLUE, GOLD] = INCHIOSTRI[v] || INCHIOSTRI[0], 0) || Mazzi.defs + Sederi.defs + '<clipPath id="mezza"><path d="M60 28H190V175H60Z"/></clipPath><clipPath id="fig"><path d="M60 28H190V322H60Z"/></clipPath>' + Array.from({ length: 54 }, (_, k) => `<symbol id="k${k}" viewBox="0 0 250 350">${paint(k, v)}</symbol>`).join('') + PIP.map((d, s) => `<symbol id="s${s}" viewBox="0 0 100 100"><path d="${d}" fill="${v === 9 ? Sederi.scure[s] : color(s)}"/></symbol>`).join('');
   const con = (ink, fn) => { const prima = [RED, INK, BLUE, GOLD]; [RED, INK, BLUE, GOLD] = ink; const x = fn(); [RED, INK, BLUE, GOLD] = prima; return x; };
   const prova = (k, v) => con(INCHIOSTRI[v] || INCHIOSTRI[0], () => paint(k, v)); // una carta di un altro mazzo, per l'anteprima
   const dipinta = (k, ink) => con(ink, () => face(k)); // la carta ricca con altri inchiostri
