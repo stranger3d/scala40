@@ -1,0 +1,16 @@
+{
+  "name": "dal-colorato-app",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Dal Colorato, Scala 40: la versione da installare, con i file del gioco web",
+  "scripts": {
+    "prepara": "node prepara.cjs && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}
