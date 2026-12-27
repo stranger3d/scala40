@@ -11,3 +11,4 @@ Scala 40 da giocare insieme dal telefono: contro il computer oppure a distanza c
 Caratteri: Josefin Slab e Figtree (SIL Open Font License). Libreria: MQTT.js (licenza in `mqtt.LICENSE.md`).
 - `mio.js`: mazzo disegnato da chi gioca, letto da un foglio PNG o SVG e tenuto sul telefono. I file base sono in `base/`; si rifanno con `strumenti/` (base.cjs, base.py, immagini.cjs, psd.cjs, in quest'ordine).
 - `aggiorna/`: il gioco impacchettato per l'app Android, che lo scarica da sola quando `v` cresce. A ogni versione, dopo aver alzato `?v=` in `index.html`, dal ramo `app-android` aggiornato con main: `cd app && npm run prepara && node pacchetto.cjs <main>/aggiorna`. `test/pacchetto.cjs` controlla che non sia rimasto indietro.
+- `crea/`: l'app "Crea mazzo": fotografa le carte un seme per volta, le ritaglia (`trova.js`) e manda il mazzo al gioco. Nel browser gira su `crea/`; l'APK si fa dal ramo `app-android`.
