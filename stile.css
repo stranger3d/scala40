@@ -347,3 +347,6 @@ html[data-veste]:not([data-veste="0"]) #app .acts button:first-of-type{border-bo
 [data-mazzo="12"] .hc.q0{--g:#2c2550}[data-mazzo="12"] .hc.q1{--g:#3a2620}[data-mazzo="12"] .hc.q2{--g:#143a3c}
 [data-mazzo="12"] :is(.mini:not(.new),.card:not(.hc,.back)),[data-mazzo="12"] .hc:not(.sel,.new,.g0,.g1,.g2,.g3){box-shadow:0 0 0 1px #ffffff3d}
 .gente{display:grid;gap:8px}.gente .row{align-items:center;justify-content:space-between}.gente b{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avviso{text-align:center;font-size:13px}
+.tutti{display:grid;gap:8px}.tutti button{display:grid;gap:2px;justify-items:start;text-align:left;padding:10px 16px;position:relative}.tutti b,.tutti small{max-width:calc(100% - 22px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tutti small{font-weight:500;opacity:.75}
+.tutti.ora button::after{content:'';position:absolute;right:16px;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:#2fae66}
