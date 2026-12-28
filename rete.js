@@ -30,7 +30,7 @@ function Rete(room, on) {
     links = URLS.map(url => {
       const l = { ok: false, g: null, p: {} };
       l.c = mqtt.connect(url, { clientId: 'dc' + Math.random().toString(36).slice(2, 14), clean: true, keepalive: 30, reconnectPeriod: 4000, connectTimeout: 10000 });
-      l.c.on('connect', () => l.c.subscribe([base + 'g', base + 'p/+', base + 'c/+', base + 'r/+', base + 's/+', base + 'x', OVUNQUE], { qos: 1 }, e => {
+      l.c.on('connect', () => l.c.subscribe([base + 'g', base + 'p/+', base + 'c/+', base + 'r/+', base + 's/+', base + 'x', OVUNQUE, ...(on.cassetta ? [on.cassetta] : [])], { qos: 1 }, e => {
         if (e || l.dead) return;
         l.ok = true; l.g = null; l.p = {}; l.m = {}; l.s = {}; l.x = 0; l.y = 0;
         setTimeout(() => { // stato memorizzato arrivato: aggiorna questo server se e' rimasto indietro
@@ -47,6 +47,7 @@ function Rete(room, on) {
       l.c.on('close', () => { l.ok = false; if (!l.dead) on.status(); });
       l.c.on('error', () => { });
       l.c.on('message', async (t, m) => {
+        if (t === on.cassetta) { if (!l.dead) on.nome(m); return; }
         if (t === OVUNQUE) { let y; try { y = JSON.parse(m.toString()); } catch (e) { return; } if (l.dead || !(await Capo.vera('*', y))) return; l.y = Math.max(l.y || 0, y.t); if (y.t > (Y?.t || 0)) { Y = y; on.fuori?.(); } return; }
         let d; try { d = await unseal(m.toString()); } catch (e) { return; }
         if (l.dead || !d) return; t = t.slice(base.length);
@@ -72,11 +73,11 @@ function Rete(room, on) {
   (async () => {
     key = await crypto.subtle.importKey('raw', await hash('scala40-chiave:' + room), 'AES-GCM', false, ['encrypt', 'decrypt']);
     base = 'dalcolorato-scala40/' + [...await hash('scala40-stanza:' + room)].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('') + '/';
-    if (chiusa) return; open();
+    on.cassetta = await on.cassetta; if (chiusa) return; open();
     document.addEventListener('visibilitychange', () => { if (chiusa) return; if (document.hidden) hid = Date.now(); else if (hid && Date.now() - hid > 15000) open(); });
   })();
   return {
-    live, players: () => Object.values(P).filter(p => !p.gone && !fuori(p.id)).sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1)),
+    live, nomeDi: id => P[id]?.name, players: () => Object.values(P).filter(p => !p.gone && !fuori(p.id)).sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1)),
     setPlayer(p) { p = { ...p, t: Math.max(Date.now(), (P[p.id]?.t || 0) + 1) }; P[p.id] = p; send('p/' + p.id, p); on.players(); },
     chat: () => Object.values(C).flatMap(c => c.msgs.filter(m => !(m.t > fuori(c.id)?.t)).map(m => ({ ...m, id: c.id, name: c.name }))).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1)),
     say(id, name, x) { const old = C[id], t = Math.max(Date.now(), (old?.t || 0) + 1); C[id] = cleanChat({ id, name, t, msgs: [...(old?.msgs || []), { t, x }] }); send('c/' + id, C[id]); on.chat(); },
