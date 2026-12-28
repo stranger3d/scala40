@@ -143,8 +143,9 @@
     if (net) { if (!net.live()) { toast('Aspetta il collegamento'); return false; } net.setGame(s); }
     setG(s); return true;
   }
+  const coiNomi = s => net && s.players.some(p => (net.nomeDi(p.id) || p.name) !== p.name) ? { ...s, players: s.players.map(p => ({ ...p, name: net.nomeDi(p.id) || p.name })) } : s; // chi cambia nome a partita iniziata
   function setG(s) {
-    const old = G; G = s; store(ROOM ? 'stanza-' + ROOM : 'solo', s);
+    s = coiNomi(s); const old = G; G = s; store(ROOM ? 'stanza-' + ROOM : 'solo', s);
     if (!old || old.gid !== s.gid || old.round !== s.round) { sel = []; staged = []; order = []; fresh = null; sheet = ''; byHand = false; }
     const h = hand(), known = order.filter(c => h.includes(c)), add = h.filter(c => !known.includes(c));
     order = known.length && (byHand || pref.sort !== 'comb') ? [...known, ...add] : sorted(h, pref.sort);
@@ -228,11 +229,12 @@
   /* Classifica: ogni telefono ricorda le partite che ha visto e le scambia con chi gioca nella stessa stanza, cosi' risulta uguale per tutti
      anche se un telefono era spento quando la partita e' finita */
   const storia = () => store('storia') || [], nomeK = n => String(n).trim().toLowerCase();
+  const rinom = g => g.pl.reduce((a, p) => a + (p.r || 0), 0), meglio = (a, b) => piena(a) > piena(b) || piena(a) === piena(b) && rinom(a) > rinom(b); // r: quando chi organizza ha cambiato quel nome
   const piena = g => (g.win ? 1e6 : 0) + g.pl.reduce((a, p) => a + p.c, 0); // tra due versioni della stessa partita vale la piu' avanti
-  const pulita = g => g && Number.isFinite(g.gid) && Array.isArray(g.pl) && g.pl.length > 1 && g.pl.length < 9 && g.pl.every(p => p && typeof p.id === 'string' && typeof p.n === 'string' && Number.isInteger(p.c) && p.c >= 0) ? { gid: g.gid, net: true, win: typeof g.win === 'string' ? g.win : null, pl: g.pl.map(p => ({ id: p.id, n: p.n.slice(0, 14), c: p.c })) } : null;
+  const pulita = g => g && Number.isFinite(g.gid) && Array.isArray(g.pl) && g.pl.length > 1 && g.pl.length < 9 && g.pl.every(p => p && typeof p.id === 'string' && typeof p.n === 'string' && Number.isInteger(p.c) && p.c >= 0) ? { gid: g.gid, net: true, win: typeof g.win === 'string' ? g.win : null, pl: g.pl.map(p => ({ id: p.id, n: p.n.slice(0, 14), c: p.c, ...(Number.isFinite(p.r) ? { r: p.r } : {}) })) } : null;
   function unisci(nuove) {
     const T = new Map(storia().map(g => [g.gid, g])), da = store('azzerata') || 0; let cambia = false;
-    for (const g of nuove) { const v = g && T.get(g.gid); if (!g || g.gid <= da || v && piena(v) >= piena(g)) continue; T.set(g.gid, { ...g, me: g.me || v?.me }); cambia = true; }
+    for (const g of nuove) { const v = g && T.get(g.gid); if (!g || g.gid <= da || v && !meglio(g, v)) continue; T.set(g.gid, { ...g, me: g.me || v?.me }); cambia = true; }
     if (cambia) store('storia', [...T.values()].sort((a, b) => a.gid - b.gid).slice(-500));
     return cambia;
   }
@@ -355,7 +357,14 @@
   function presente(subito) {
     if (!NET || document.hidden || !me.name || !detto) return;
     const k = me.name + ROOM + me.id; if (!subito && k === ultimaP) return; ultimaP = k;
-    Presenti.manda({ id: io.id, me: me.id, n: mine()?.name || me.name, t: Date.now(), room: ROOM }).catch(() => { });
+    Presenti.manda({ id: io.id, me: me.id, n: mine()?.name || me.name, t: Date.now(), room: ROOM }, nuovoNome).catch(() => { });
+  }
+  function nuovoNome({ n, t }) { // me l'ha cambiato chi organizza: vale una volta, poi posso sempre riscriverlo
+    if (t <= (store('nome-t') || 0)) return; store('nome-t', t); const vecchio = mine()?.name || me.name; if (n === vecchio && n === me.name) return;
+    me.name = io.name = n; store('io', io); const campo = $('#name'); if (campo) campo.value = n;
+    store('storia', storia().map(g => g.net && g.pl.some(p => nomeK(p.n) === nomeK(vecchio)) ? { ...g, pl: g.pl.map(p => nomeK(p.n) === nomeK(vecchio) ? { ...p, n, r: t } : p) } : g)); // le vittorie restano sotto il nome nuovo
+    if (net) { const p = net.players().find(p => p.id === me.id); if (p || mine()) net.setPlayer({ id: me.id, name: n, joined: p?.joined || 0, gone: !p }); spedisci(); }
+    toast('Chi organizza ti ha cambiato nome: ora sei ' + n, 5000); render(); presente(true);
   }
   function avvisato() { if (detto) return; detto = true; store('avviso', 1); setTimeout(presente, 1500); }
   /* Pannello di chi organizza: tutti quelli che hanno aperto il gioco, anche in altre stanze */
@@ -377,7 +386,7 @@
   }
   function uno(id) {
     const p = (tutti || []).find(p => p.id === id); if (!p) return pannello(); scelto = p; const b = bloccatoP(p);
-    show(`<h2>${esc(p.n)}</h2><p>${connesso(p) ? 'Connesso adesso' : 'Visto ' + quando(p.t)}${p.room ? `, stanza ${p.room}` : ''}.</p>${p.room && !b && !toltoP(p) ? '<button data-a="viastanza">Togli dalla stanza</button>' : ''}${p.room && toltoP(p) ? '<button data-a="ridai">Riammetti nella stanza</button>' : ''}${b ? '<button class="main" data-a="sblocca">Sblocca</button>' : '<button data-a="blocca">Blocca ovunque</button>'}<p class="small">Chi è bloccato può giocare solo contro il computer.</p><button data-a="tutti">Indietro</button>`, 'uno');
+    show(`<h2>${esc(p.n)}</h2><p>${connesso(p) ? 'Connesso adesso' : 'Visto ' + quando(p.t)}${p.room ? `, stanza ${p.room}` : ''}.</p><button data-a="nomina">Cambia nome</button>${p.room && !b && !toltoP(p) ? '<button data-a="viastanza">Togli dalla stanza</button>' : ''}${p.room && toltoP(p) ? '<button data-a="ridai">Riammetti nella stanza</button>' : ''}${b ? '<button class="main" data-a="sblocca">Sblocca</button>' : '<button data-a="blocca">Blocca ovunque</button>'}<p class="small">Chi è bloccato può giocare solo contro il computer.</p><button data-a="tutti">Indietro</button>`, 'uno');
   }
   const pronta = async (r, ms = 15000) => { const t0 = Date.now(); while (!r.live()) { if (Date.now() - t0 > ms) return false; await new Promise(k => setTimeout(k, 150)); } await new Promise(k => setTimeout(k, 700)); return true; };
   async function nellaStanza(p, fuori) { // aggiorna l'elenco dei tolti di una stanza, anche se non ci sono dentro
@@ -572,6 +581,13 @@ ${NET && Capo.sono() ? '<button data-a="tutti">Giocatori</button>' : ''}${NET ? 
     togliyes: async () => { await Mio.togli(); if (pref.mazzo === 6) pref.mazzo = pref.veste; store('pref', pref); rivesti(); settings(); },
     chat: openChat, settings, ranking, gestisci,
     tutti: pannello, uno: t => uno(t.dataset.r), viastanza: () => nellaStanza(scelto, true), ridai: () => nellaStanza(scelto, false), sblocca: () => ovunque(scelto, false), bloccasi: () => ovunque(scelto, true),
+    nomina: () => { show(`<h2>Cambiare nome a ${esc(scelto.n)}?</h2><input id="nuovo" maxlength="14" autocomplete="off" value="${esc(scelto.n)}" aria-label="Nome nuovo"><p class="small">Lo vedranno tutti. Le vittorie in classifica passano al nome nuovo.</p><button class="main" data-a="nominasi">Cambia</button><button data-a="tutti">Annulla</button>`, 'uno'); $('#nuovo').select(); },
+    nominasi: async () => {
+      const p = scelto, n = $('#nuovo').value.trim().slice(0, 14); if (!n) return toast('Scrivi il nome'); if (n === p.n) return pannello();
+      if (nomeK(n) !== nomeK(p.n) && (nomeK(n) === nomeK(me.name) || (tutti || []).some(x => x.id !== p.id && nomeK(x.n) === nomeK(n)))) return toast('Nome già usato da un altro giocatore');
+      toast('Un momento…'); if (!await Presenti.nomina(p.id, n)) return toast('Non riesco a collegarmi, riprova');
+      toast(p.n + ' ora si chiama ' + n); const q = (tutti || []).find(x => x.id === p.id); if (q) q.n = n; pannello();
+    },
     blocca: () => show(`<h2>Bloccare ${esc(scelto.n)}?</h2><p>Non potrà più giocare con gli amici in nessuna stanza, finché non lo sblocchi. Se sta giocando, le sue carte passano al computer.</p><button class="main" data-a="bloccasi">Blocca</button><button data-a="tutti">Annulla</button>`, 'uno'),
     capo: () => { show('<h2>Codice di chi organizza</h2><p>Chi ha il codice può togliere i giocatori dalle partite.</p><input id="chiave" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Codice" aria-label="Codice di chi organizza"><button class="main" data-a="caposi">Conferma</button><button data-a="settings">Annulla</button>'); },
     caposi: async () => { const c = Capo.pulisci($('#chiave').value); if (!c) return; if (!await Capo.apri(c)) return toast('Codice sbagliato'); store('capo', c); render(); settings(); toast('Ora puoi togliere i giocatori'); },
@@ -682,7 +698,7 @@ ${NET && Capo.sono() ? '<button data-a="tutti">Giocatori</button>' : ''}${NET ? 
   const saved = store(ROOM ? 'stanza-' + ROOM : 'solo');
   if (saved && M.valid(saved)) { setG(saved); if (saved.phase !== 'over' && ROOM) { page = 'game'; } }
   if (ROOM) {
-    net = Rete(ROOM, { status: () => { render(); drive(); spedisci(); }, players: () => { remember(); render(); spedisci(); rinfresca(); }, chat: onChat, storia: arrivata, fuori: onFuori, react: bubble, game: g => { const nuova = !G || g.gid !== G.gid; if (nuova && M.player(g, me.id) && !espulso()) page = 'game'; if (g.phase === 'over' && !g.gain) page = 'home'; setG(g); } });
+    net = Rete(ROOM, { status: () => { render(); drive(); spedisci(); }, cassetta: Presenti.cassetta(io.id), nome: async m => { const f = await Presenti.leggiNome(io.id, m); if (f) nuovoNome(f); }, players: () => { remember(); if (G) G = coiNomi(G); render(); spedisci(); rinfresca(); }, chat: onChat, storia: arrivata, fuori: onFuori, react: bubble, game: g => { const nuova = !G || g.gid !== G.gid; if (nuova && M.player(g, me.id) && !espulso()) page = 'game'; if (g.phase === 'over' && !g.gain) page = 'home'; setG(g); } });
     if (store('fuori-' + ROOM)) net.seedFuori(store('fuori-' + ROOM));
     if (store('bloccati')) net.seedOvunque(store('bloccati'));
     if (G) net.seed(G);
